@@ -122,6 +122,12 @@ RuneLite's Plugin Hub and have logged in since installing it.
 - The server listens on `127.0.0.1` only and refuses requests from web pages. It has no password, so other programs
   running on your computer can read the same data.
 - What a tool returns goes to the AI service you connected.
+- Your password never reaches this plugin. You sign in through RuneLite and Jagex, and RuneLite stores the session
+  encrypted on your computer.
+- The Windows shortcut checks RuneLite's signature on its file list, every file's hash, and a fixed hash for the sign-in
+  helper before starting.
+- RuneLite's developer mode also loads any plugin placed in `.runelite\sideloaded-plugins`. Do not put files there that
+  you do not trust.
 - Plugin settings control bank sharing, wiki lookups, group lookups and the port.
 
 ## Limits

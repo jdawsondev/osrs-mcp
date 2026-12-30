@@ -15,7 +15,11 @@ import java.net.URI;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.security.KeyPair;
+import java.security.KeyPairGenerator;
 import java.security.MessageDigest;
+import java.security.Signature;
+import java.security.SignatureException;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
@@ -32,6 +36,8 @@ public class LauncherTest
 	public TemporaryFolder folder = new TemporaryFolder();
 	private final Map<String, String> files = new ConcurrentHashMap<>();
 	private final ConcurrentLinkedQueue<String> requests = new ConcurrentLinkedQueue<>();
+	private KeyPair keys;
+	private byte[] signature;
 	private HttpServer server;
 	private String repo;
 	private Path runelite;
@@ -41,13 +47,17 @@ public class LauncherTest
 	@Before
 	public void start() throws Exception
 	{
+		KeyPairGenerator generator = KeyPairGenerator.getInstance("RSA");
+		generator.initialize(2048);
+		keys = generator.generateKeyPair();
 		server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
 		server.createContext("/", ex ->
 		{
 			String path = ex.getRequestURI().getPath().substring(1);
 			requests.add(path);
-			byte[] body = files.getOrDefault(path, "missing").getBytes(StandardCharsets.UTF_8);
-			ex.sendResponseHeaders(files.containsKey(path) ? 200 : 404, body.length);
+			boolean signed = path.equals("bootstrap.json.sha256");
+			byte[] body = signed ? signature : files.getOrDefault(path, "missing").getBytes(StandardCharsets.UTF_8);
+			ex.sendResponseHeaders(signed || files.containsKey(path) ? 200 : 404, body.length);
 			ex.getResponseBody().write(body);
 			ex.close();
 		});
@@ -55,13 +65,11 @@ public class LauncherTest
 		repo = "http://127.0.0.1:" + server.getAddress().getPort() + "/";
 		runelite = folder.newFolder("repository2").toPath();
 		downloads = folder.getRoot().toPath().resolve("libraries");
-		launcher = new Launcher(URI.create(repo + "bootstrap.json"), repo, runelite, downloads);
+		launcher = new Launcher(URI.create(repo + "bootstrap.json"), repo, runelite, downloads, keys.getPublic(), hash("SHA-256", "login"));
 
 		Files.writeString(runelite.resolve("client-1.jar"), "client");
-		files.put("client-1.pom", "<dependency><artifactId>jagexauth</artifactId>\n <version>0.3</version></dependency>");
 		Files.writeString(runelite.resolve("win.jar"), "windows");
 		files.put("net/runelite/jagexauth/0.3/jagexauth-0.3.jar", "login");
-		files.put("net/runelite/jagexauth/0.3/jagexauth-0.3.jar.sha1", hash("SHA-1", "login") + "\n");
 	}
 
 	@After
@@ -124,6 +132,21 @@ public class LauncherTest
 		IOException e = assertThrows(IOException.class, () -> launcher.files(bootstrap()));
 		assertTrue(e.getMessage().contains("hash"));
 		assertFalse(Files.exists(downloads.resolve("jagexauth-0.3.jar")));
+	}
+
+	@Test
+	public void onlyTrustsAFileListThatRuneLiteSigned() throws Exception
+	{
+		String list = bootstrap().toString();
+		files.put("bootstrap.json", list);
+		Signature signer = Signature.getInstance("SHA256withRSA");
+		signer.initSign(keys.getPrivate());
+		signer.update(list.getBytes(StandardCharsets.UTF_8));
+		signature = signer.sign();
+		assertEquals(bootstrap(), launcher.bootstrap());
+
+		files.put("bootstrap.json", list.replace("client-1.jar", "client-2.jar"));
+		assertThrows(SignatureException.class, launcher::bootstrap);
 	}
 
 	@Test

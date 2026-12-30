@@ -11,17 +11,22 @@ import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
+import java.security.GeneralSecurityException;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
+import java.security.PublicKey;
+import java.security.Signature;
+import java.security.SignatureException;
+import java.security.cert.CertificateFactory;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.concurrent.TimeUnit;
-import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import javax.swing.BorderFactory;
 import javax.swing.JFrame;
@@ -31,7 +36,7 @@ import javax.swing.SwingUtilities;
 
 /**
  * Starts the RuneLite that is already installed, with this plugin loaded. Its files are checked against RuneLite's
- * published list first; if they are out of date, the normal RuneLite has to update them.
+ * signed list first; if they are out of date, the normal RuneLite has to update them.
  *
  * With --check, only checks the files.
  */
@@ -40,8 +45,9 @@ public class Launcher
 	private static final String BOOTSTRAP = "https://static.runelite.net/bootstrap.json";
 	private static final String REPOSITORY = "https://repo.runelite.net/";
 	private static final Pattern FILE_NAME = Pattern.compile("[A-Za-z0-9][A-Za-z0-9._+-]*\\.jar");
-	private static final Pattern LOGIN_VERSION =
-		Pattern.compile("<artifactId>jagexauth</artifactId>\\s*<version>([0-9A-Za-z.-]+)</version>");
+	/** The Jagex account sign-in helper, which the normal RuneLite does not include. It handles logins, so it is pinned. */
+	private static final String SIGN_IN = "net/runelite/jagexauth/0.3/jagexauth-0.3.jar";
+	private static final String SIGN_IN_HASH = "36048b7c23726906bd2cba4318ab56a4d9d330a7392ce5fd63910379d941ad18";
 
 	private final HttpClient http = HttpClient.newBuilder()
 		.connectTimeout(Duration.ofSeconds(20)).followRedirects(HttpClient.Redirect.NEVER).build();
@@ -50,13 +56,17 @@ public class Launcher
 	/** Where the normal RuneLite keeps its files. */
 	private final Path runelite;
 	private final Path downloads;
+	private final PublicKey runeliteKey;
+	private final String signInHash;
 
-	Launcher(URI bootstrapUrl, String repository, Path runelite, Path downloads)
+	Launcher(URI bootstrapUrl, String repository, Path runelite, Path downloads, PublicKey runeliteKey, String signInHash)
 	{
 		this.bootstrapUrl = bootstrapUrl;
 		this.repository = repository;
 		this.runelite = runelite;
 		this.downloads = downloads;
+		this.runeliteKey = runeliteKey;
+		this.signInHash = signInHash;
 	}
 
 	static class OutdatedException extends IOException
@@ -72,7 +82,8 @@ public class Launcher
 		boolean check = args.length > 0 && args[0].equals("--check");
 		Path app = Path.of(System.getProperty("java.home")).getParent();
 		Launcher launcher = new Launcher(URI.create(BOOTSTRAP), REPOSITORY,
-			Path.of(System.getProperty("user.home"), ".runelite", "repository2"), app.resolve("libraries"));
+			Path.of(System.getProperty("user.home"), ".runelite", "repository2"), app.resolve("libraries"),
+			runeliteKey(), SIGN_IN_HASH);
 		if (check)
 		{
 			JsonObject bootstrap = launcher.bootstrap();
@@ -144,16 +155,33 @@ public class Launcher
 		return window[0];
 	}
 
-	JsonObject bootstrap() throws IOException, InterruptedException
+	/** Fetches RuneLite's list of files and start-up options, which RuneLite signs. */
+	JsonObject bootstrap() throws IOException, InterruptedException, GeneralSecurityException
 	{
-		return new Gson().fromJson(getText(bootstrapUrl), JsonObject.class);
+		byte[] list = get(bootstrapUrl);
+		Signature signature = Signature.getInstance("SHA256withRSA");
+		signature.initVerify(runeliteKey);
+		signature.update(list);
+		if (!signature.verify(get(URI.create(bootstrapUrl + ".sha256"))))
+		{
+			throw new SignatureException("RuneLite's file list did not have the expected signature, so it was not used."
+				+ "\nIf this keeps happening, look for a newer version of OSRS MCP.");
+		}
+		return new Gson().fromJson(new String(list, StandardCharsets.UTF_8), JsonObject.class);
+	}
+
+	private static PublicKey runeliteKey() throws IOException, GeneralSecurityException
+	{
+		try (InputStream in = Launcher.class.getResourceAsStream("runelite.crt"))
+		{
+			return CertificateFactory.getInstance("X.509").generateCertificate(in).getPublicKey();
+		}
 	}
 
 	/** Returns the files to put on the classpath: the installed RuneLite, and the Jagex account sign-in helper. */
 	List<Path> files(JsonObject bootstrap) throws IOException, InterruptedException
 	{
 		List<Path> files = new ArrayList<>();
-		String login = null;
 		for (JsonElement element : bootstrap.getAsJsonArray("artifacts"))
 		{
 			JsonObject artifact = element.getAsJsonObject();
@@ -165,27 +193,13 @@ public class Launcher
 			String url = artifact.get("path").getAsString();
 			requireExpected(name, url);
 			Path file = runelite.resolve(name);
-			if (!matches(file, "SHA-256", artifact.get("hash").getAsString()))
+			if (!matches(file, artifact.get("hash").getAsString()))
 			{
 				throw new OutdatedException();
 			}
 			files.add(file);
-
-			if (name.startsWith("client-"))
-			{
-				// The sign-in helper is a dependency of the client, but the normal RuneLite does not include it
-				Matcher version = LOGIN_VERSION.matcher(getText(URI.create(url.replaceAll("\\.jar$", ".pom"))));
-				if (version.find())
-				{
-					login = repository + "net/runelite/jagexauth/" + version.group(1) + "/jagexauth-" + version.group(1) + ".jar";
-				}
-			}
 		}
-		if (login == null)
-		{
-			throw new IOException("RuneLite has changed. Look for a newer version of OSRS MCP.");
-		}
-		files.add(signInHelper(login));
+		files.add(signInHelper());
 		return files;
 	}
 
@@ -215,13 +229,11 @@ public class Launcher
 		return false;
 	}
 
-	private Path signInHelper(String url) throws IOException, InterruptedException
+	private Path signInHelper() throws IOException, InterruptedException
 	{
-		String name = url.substring(url.lastIndexOf('/') + 1);
-		requireExpected(name, url);
-		String hash = getText(URI.create(url + ".sha1")).trim();
+		String name = SIGN_IN.substring(SIGN_IN.lastIndexOf('/') + 1);
 		Path file = downloads.resolve(name);
-		if (matches(file, "SHA-1", hash))
+		if (matches(file, signInHash))
 		{
 			return file;
 		}
@@ -229,10 +241,10 @@ public class Launcher
 		Path partial = Files.createTempFile(downloads, "download", ".part");
 		try
 		{
-			requireOk(http.send(request(URI.create(url)), HttpResponse.BodyHandlers.ofFile(partial)));
-			if (!matches(partial, "SHA-1", hash))
+			requireOk(http.send(request(URI.create(repository + SIGN_IN)), HttpResponse.BodyHandlers.ofFile(partial)));
+			if (!matches(partial, signInHash))
 			{
-				throw new IOException(name + " did not match its published hash, so it was not used.");
+				throw new IOException(name + " did not match its known hash, so it was not used.");
 			}
 			return Files.move(partial, file, StandardCopyOption.REPLACE_EXISTING);
 		}
@@ -242,14 +254,14 @@ public class Launcher
 		}
 	}
 
-	private static boolean matches(Path file, String algorithm, String hash) throws IOException
+	private static boolean matches(Path file, String hash) throws IOException
 	{
-		return Files.exists(file) && hash(file, algorithm).equalsIgnoreCase(hash);
+		return Files.exists(file) && hash(file).equalsIgnoreCase(hash);
 	}
 
-	private String getText(URI url) throws IOException, InterruptedException
+	private byte[] get(URI url) throws IOException, InterruptedException
 	{
-		HttpResponse<String> response = http.send(request(url), HttpResponse.BodyHandlers.ofString());
+		HttpResponse<byte[]> response = http.send(request(url), HttpResponse.BodyHandlers.ofByteArray());
 		requireOk(response);
 		return response.body();
 	}
@@ -267,11 +279,11 @@ public class Launcher
 		}
 	}
 
-	private static String hash(Path file, String algorithm) throws IOException
+	private static String hash(Path file) throws IOException
 	{
 		try (InputStream in = Files.newInputStream(file))
 		{
-			MessageDigest digest = MessageDigest.getInstance(algorithm);
+			MessageDigest digest = MessageDigest.getInstance("SHA-256");
 			byte[] buffer = new byte[65536];
 			for (int n; (n = in.read(buffer)) > 0; )
 			{
