@@ -107,6 +107,14 @@ public class AccountToolsTest
 	}
 
 	@Test
+	public void asksForLoginRatherThanTheBankWhenNoCharacterIsKnown()
+	{
+		when(account.configManager.getRSProfileKey()).thenReturn(null);
+		McpTool.ToolException e = assertThrows(McpTool.ToolException.class, () -> call("search_storage", "{}"));
+		assertTrue(e.getMessage().contains("log in"));
+	}
+
+	@Test
 	public void unreadableSavedBankIsIgnored()
 	{
 		assertNull(StorageCache.parse("nonsense"));

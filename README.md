@@ -74,7 +74,8 @@ The **OSRS MCP** button in RuneLite's sidebar shows whether the server is runnin
 | `get_item_prices` | Market price, high alchemy value and buy limit |
 | `wiki_search`, `wiki_page` | OSRS Wiki guides, requirements, stats and drops |
 
-`search_storage`, `get_item_prices` and the wiki tools also work while you are logged out.
+`get_item_prices` and the wiki tools also work while you are logged out. So does `search_storage`, once you have logged in
+since starting RuneLite.
 
 ## Privacy and safety
 

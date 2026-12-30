@@ -72,6 +72,12 @@ class StorageCache
 		}
 	}
 
+	/** False until a character logs in after RuneLite starts; before that, nobody's contents can be looked up. */
+	boolean isCharacterKnown()
+	{
+		return config.getRSProfileKey() != null;
+	}
+
 	/** Returns the last known contents, or null if this character has not opened that storage yet. */
 	synchronized Snapshot get(Storage storage)
 	{

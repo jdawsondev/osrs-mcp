@@ -649,6 +649,12 @@ class AccountTools
 		{
 			throw new ToolException("The player has turned off sharing their bank and storage.");
 		}
+		if (!storage.isCharacterKnown())
+		{
+			throw new ToolException("No character has logged in since RuneLite started, so their saved bank and storage "
+				+ "are not loaded yet. Ask the player to log in, then try again. They only need to open their bank if "
+				+ "they never have with this plugin.");
+		}
 		String query = args.string("query", "").toLowerCase();
 		String only = args.string("location", null);
 		int offset = args.integer("offset", 0, 0, Integer.MAX_VALUE);
