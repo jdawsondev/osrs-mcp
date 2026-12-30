@@ -83,6 +83,7 @@ tasks.register('installerJar', Jar) {
 	archiveFileName = 'osrs-mcp.jar'
 	destinationDirectory = layout.buildDirectory.dir('installer/lib')
 	from sourceSets.main.output, sourceSets.installer.output
+	manifest.attributes('Implementation-Version': project.version) // for the update check
 }
 
 tasks.register('installerFiles', Copy) {

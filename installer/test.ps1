@@ -40,6 +40,16 @@ Assert ($config.theme -eq 'dark' -and $config.mcpServers.other.command -eq 'x') 
 Assert ((Get-Content $codex -Raw).Contains($url)) 'Codex is connected'
 Assert ("$(claude mcp get osrs)".Contains($url)) 'Claude Code is connected'
 
+# Update it while Claude is still open, which keeps the bridge running
+$start = [Diagnostics.ProcessStartInfo]::new($java, "-cp `"$app\lib\osrs-mcp.jar`" ClaudeDesktopBridge")
+$start.RedirectStandardInput = $true
+$bridge = [Diagnostics.Process]::Start($start)
+Set-Content "$app\lib\old-version.jar" 'x'
+Assert ((Install $Setup 'logs\update.log') -eq 0) 'setup installs over an existing version'
+Assert (-not (Test-Path "$app\lib\old-version.jar")) 'and removes the old files'
+Assert ($bridge.HasExited) 'after closing the old bridge'
+Assert (([regex]::Matches((Get-Content $codex -Raw), 'mcp_servers.osrs')).Count -eq 1) 'without connecting twice'
+
 function Test-RuneLiteReady {
     & $java -cp "$app\lib\*" com.osrsmcp.installer.Launcher --check 2>&1 | Out-Null
     $LASTEXITCODE -eq 0

@@ -11,6 +11,7 @@ The first release. Ask Claude or Codex about your own Old School RuneScape accou
 - Answers questions using your real levels, gear, bank, quests, diaries, Slayer task and Grand Exchange offers.
 - Looks up guides, requirements and drops on the OSRS Wiki.
 - Compares your ironman group's levels, quests and diaries, for questions like "What's the quickest path for our group to finish Song of the Elves?"
+- Tells you when a new version is available.
 - Only reads. It cannot click, type, chat or do anything in the game.
 
 **Install**

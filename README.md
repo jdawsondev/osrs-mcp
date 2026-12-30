@@ -97,9 +97,20 @@ compare its SHA-256 hash with the `.sha256` file in the release.
 - After a RuneLite update, the shortcut can ask you to open the usual RuneLite one time. RuneLite then updates itself.
 - On first use, the shortcut downloads one small file from RuneLite. This file is necessary to log in with a Jagex account.
 
-### Update, reconnect or remove
+### Update
 
-- **To update:** close RuneLite and Claude, then run the new installer.
+The shortcut tells you when a new version is available. It does not install the update.
+
+1. Select **Download** in the message. The releases page opens.
+2. Download the new **OSRS-MCP-Setup.exe**.
+3. Close RuneLite. Quit Claude fully from the system tray.
+4. Run the new installer. It replaces the old version and keeps your settings.
+5. Open Claude and **RuneLite with OSRS MCP** again.
+
+If you select **Not now**, RuneLite starts as usual. RuneLite installs its own updates separately.
+
+### Reconnect or remove
+
 - **To connect an app that you installed later:** open **Connect Claude and Codex** from the Start menu.
 - **To remove:** uninstall **OSRS MCP** in Windows Settings. This also removes the connections to Claude and Codex.
 
@@ -120,6 +131,8 @@ Claude tells you that their quests are unknown.
 - The AI service that you use receives your questions and the game data for each answer.
 - If you turn on **OSRS Wiki lookups**, the OSRS Wiki receives the searches and page names.
 - If you turn on **Group member lookups**, the hiscores and the OSRS Wiki receive the names of your group members.
+
+- When you open the shortcut, it asks GitHub for the number of the latest version. It does not send game data.
 
 The two lookup settings are off by default. You can also stop the plugin from sharing your bank.
 
@@ -232,7 +245,7 @@ You can also try an AI app with a made-up account. The game is not necessary. Ru
 GitHub Actions builds the Windows installer after each push. It then installs, runs and removes the plugin on a clean
 computer.
 
-1. Set `version` in `build.gradle`.
+1. Set the version in `build.gradle`, `runelite-plugin.properties` and `McpServer.java`.
 2. Add a section for that version to `CHANGELOG.md`. This section becomes the release notes.
 3. Push a tag that matches the version, such as `v1.2.3`.
 

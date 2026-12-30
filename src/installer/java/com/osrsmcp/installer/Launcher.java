@@ -26,6 +26,7 @@ import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
 import java.util.regex.Pattern;
 import javax.swing.BorderFactory;
@@ -94,8 +95,21 @@ public class Launcher
 		JFrame window = showProgress();
 		try
 		{
+			CompletableFuture<String> update = CompletableFuture.supplyAsync(() ->
+				UpdateCheck.newerVersion(launcher.http, UpdateCheck.LATEST, UpdateCheck.currentVersion()));
 			JsonObject bootstrap = launcher.bootstrap();
-			Process client = new ProcessBuilder(command(bootstrap, launcher.files(bootstrap)))
+			List<Path> files = launcher.files(bootstrap);
+			String newer = update.get();
+			if (newer != null)
+			{
+				window.setVisible(false);
+				if (UpdateCheck.offer(newer))
+				{
+					System.exit(0);
+				}
+				window.setVisible(true);
+			}
+			Process client = new ProcessBuilder(command(bootstrap, files))
 				.redirectErrorStream(true).redirectOutput(ProcessBuilder.Redirect.DISCARD).start();
 			if (client.waitFor(5, TimeUnit.SECONDS) && client.exitValue() != 0)
 			{
