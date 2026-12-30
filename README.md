@@ -11,7 +11,31 @@ Things to ask:
 - "What's the quickest path for our group to finish Song of the Elves?"
 - "How far am I from the hard Ardougne diary?"
 
-## Set up
+## Install on Windows
+
+You need [RuneLite](https://runelite.net) installed already; setup stops if it is not.
+
+1. Download **OSRS-MCP-Setup.exe** from the [latest release](https://github.com/jdawsondev/osrs-mcp/releases/latest)
+   and run it. It needs no administrator rights. The installer is not code-signed, so Windows may warn about an unknown
+   publisher; choose **More info > Run anyway** if you trust this project. To check your download, compare its SHA-256
+   hash with the `.sha256` file in the release.
+2. Leave the apps you use ticked. Setup connects them for you and keeps a copy of any settings file it changes.
+3. Fully quit Claude (from the system tray) or Codex, and reopen it.
+4. Start **RuneLite with OSRS MCP** from the desktop and log in. For a Jagex account, open the Jagex account panel in
+   RuneLite's sidebar, choose **Add Jagex Account**, pick your character, then click **Play Now**.
+5. In RuneLite's **OSRS MCP** settings, turn on **OSRS Wiki lookups**, and **Group member lookups** if you are in an
+   ironman group. Both are off by default because they contact third-party servers.
+6. Open your bank once. The game only sends its contents while it is open, so the plugin remembers them from then on.
+
+Your normal RuneLite shortcut still works, but starts without this plugin. The new shortcut downloads the current RuneLite
+from RuneLite's own servers and checks it before starting; the installer contains no RuneLite or game code. It starts
+RuneLite in developer mode, which is what allows a plugin from outside the Plugin Hub.
+
+If you install Claude or Codex later, run **Connect Claude and Codex** from the Start menu. To update, quit RuneLite and
+Claude, then run the newer installer. To remove everything, including the connections, uninstall **OSRS MCP** in Windows
+Settings.
+
+## Set up from source
 
 You need a Java Development Kit (JDK) 17 or newer to run Gradle.
 
@@ -101,7 +125,7 @@ RuneLite's Plugin Hub and have logged in since installing it.
 ## Limits
 
 - Diaries are reported per tier, not per task, and there is no collection log or boss kill count.
-- This is not on the RuneLite Plugin Hub, so it only loads in a client started with the command above. The Hub does not
+- This is not on the RuneLite Plugin Hub, so it only loads in a client started as described above. The Hub does not
   accept plugins that [expose player information over HTTP](https://github.com/runelite/runelite/wiki/Rejected-or-Rolled-Back-Features),
   which is how this one works.
 
@@ -116,6 +140,9 @@ To try a client with a made-up account, without the game, run this and connect t
 ```powershell
 .\gradlew.bat demo
 ```
+
+GitHub Actions builds the Windows installer on every push, then installs, runs and removes it on a clean machine. To publish
+a release, set `version` in `build.gradle` and push a matching tag, such as `v1.2.3`.
 
 ## License
 

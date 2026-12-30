@@ -2,11 +2,6 @@ package com.osrsmcp;
 
 import com.google.gson.Gson;
 import com.google.inject.Provides;
-import java.awt.Color;
-import java.awt.Font;
-import java.awt.Graphics2D;
-import java.awt.RenderingHints;
-import java.awt.image.BufferedImage;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
@@ -25,6 +20,7 @@ import net.runelite.client.plugins.Plugin;
 import net.runelite.client.plugins.PluginDescriptor;
 import net.runelite.client.ui.ClientToolbar;
 import net.runelite.client.ui.NavigationButton;
+import net.runelite.client.util.ImageUtil;
 import okhttp3.OkHttpClient;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -89,7 +85,7 @@ public class OsrsMcpPlugin extends Plugin
 		});
 
 		panel = new OsrsMcpPanel();
-		navigation = NavigationButton.builder().tooltip("OSRS MCP").icon(icon()).priority(9).panel(panel).build();
+		navigation = NavigationButton.builder().tooltip("OSRS MCP").icon(ImageUtil.loadImageResource(OsrsMcpPlugin.class, "icon.png")).priority(9).panel(panel).build();
 		clientToolbar.addNavigation(navigation);
 		startServer();
 	}
@@ -148,20 +144,5 @@ public class OsrsMcpPlugin extends Plugin
 	OsrsMcpConfig provideConfig(ConfigManager manager)
 	{
 		return manager.getConfig(OsrsMcpConfig.class);
-	}
-
-	private static BufferedImage icon()
-	{
-		BufferedImage image = new BufferedImage(16, 16, BufferedImage.TYPE_INT_ARGB);
-		Graphics2D g = image.createGraphics();
-		g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-		g.setColor(new Color(0xD9, 0x9A, 0x3D));
-		g.fillRoundRect(0, 1, 16, 11, 5, 5);
-		g.fillPolygon(new int[]{3, 8, 3}, new int[]{11, 11, 15}, 3);
-		g.setColor(new Color(0x2B, 0x22, 0x18));
-		g.setFont(new Font(Font.SANS_SERIF, Font.BOLD, 10));
-		g.drawString("?", 5, 10);
-		g.dispose();
-		return image;
 	}
 }
