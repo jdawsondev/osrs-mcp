@@ -34,6 +34,7 @@ tasks.withType(JavaCompile).configureEach {
 
 test {
 	maxParallelForks = 4
+	inputs.file("ClaudeDesktopBridge.java")
 }
 
 // Starts RuneLite with this plugin loaded.

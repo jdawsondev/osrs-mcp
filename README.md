@@ -33,14 +33,14 @@ You need a Java Development Kit (JDK) 17 or newer to run Gradle.
    claude mcp add --transport http --scope user osrs http://127.0.0.1:8787/mcp
    ```
 
-   Claude Desktop (needs Node.js 18 or newer): in **Settings > Developer**, choose **Edit Config** and add this next to the
-   other settings, with the real paths on your computer. Then quit Claude fully, from the system tray, and reopen it.
+   Claude Desktop: in **Settings > Developer**, choose **Edit Config** and add this next to the
+   other settings, with the real path on your computer. Then quit Claude fully, from the system tray, and reopen it.
 
    ```json
    "mcpServers": {
      "osrs": {
-       "command": "C:\\path\\to\\node.exe",
-       "args": ["C:\\path\\to\\osrs-mcp\\claude-desktop-bridge.js"]
+       "command": "java",
+       "args": ["C:\\path\\to\\osrs-mcp\\ClaudeDesktopBridge.java"]
      }
    }
    ```
