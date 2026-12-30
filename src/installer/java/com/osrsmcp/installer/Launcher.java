@@ -23,8 +23,6 @@ import java.util.List;
 import java.util.concurrent.TimeUnit;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
-import java.util.stream.Collectors;
-import java.util.stream.Stream;
 import javax.swing.BorderFactory;
 import javax.swing.JFrame;
 import javax.swing.JOptionPane;
@@ -32,10 +30,10 @@ import javax.swing.JProgressBar;
 import javax.swing.SwingUtilities;
 
 /**
- * Downloads the current RuneLite from RuneLite's own servers, checks every file against its
- * published hash, and starts it with this plugin loaded. No RuneLite or game code is bundled.
+ * Starts the RuneLite that is already installed, with this plugin loaded. Its files are checked against RuneLite's
+ * published list first; if they are out of date, the normal RuneLite has to update them.
  *
- * With --check, downloads and verifies without starting the game.
+ * With --check, only checks the files.
  */
 public class Launcher
 {
@@ -49,28 +47,23 @@ public class Launcher
 		.connectTimeout(Duration.ofSeconds(20)).followRedirects(HttpClient.Redirect.NEVER).build();
 	private final URI bootstrapUrl;
 	private final String repository;
-	private final Path libraries;
+	/** Where the normal RuneLite keeps its files. */
+	private final Path runelite;
+	private final Path downloads;
 
-	Launcher(URI bootstrapUrl, String repository, Path libraries)
+	Launcher(URI bootstrapUrl, String repository, Path runelite, Path downloads)
 	{
 		this.bootstrapUrl = bootstrapUrl;
 		this.repository = repository;
-		this.libraries = libraries;
+		this.runelite = runelite;
+		this.downloads = downloads;
 	}
 
-	static class Download
+	static class OutdatedException extends IOException
 	{
-		final String name;
-		final URI url;
-		final String algorithm;
-		final String hash;
-
-		Download(String name, URI url, String algorithm, String hash)
+		OutdatedException()
 		{
-			this.name = name;
-			this.url = url;
-			this.algorithm = algorithm;
-			this.hash = hash;
+			super("RuneLite needs to update first.");
 		}
 	}
 
@@ -78,11 +71,12 @@ public class Launcher
 	{
 		boolean check = args.length > 0 && args[0].equals("--check");
 		Path app = Path.of(System.getProperty("java.home")).getParent();
-		Launcher launcher = new Launcher(URI.create(BOOTSTRAP), REPOSITORY, app.resolve("libraries"));
+		Launcher launcher = new Launcher(URI.create(BOOTSTRAP), REPOSITORY,
+			Path.of(System.getProperty("user.home"), ".runelite", "repository2"), app.resolve("libraries"));
 		if (check)
 		{
 			JsonObject bootstrap = launcher.bootstrap();
-			System.out.println("Verified " + launcher.update(bootstrap).size() + " files");
+			System.out.println("Verified " + launcher.files(bootstrap).size() + " files");
 			return;
 		}
 
@@ -90,13 +84,18 @@ public class Launcher
 		try
 		{
 			JsonObject bootstrap = launcher.bootstrap();
-			Process client = new ProcessBuilder(command(bootstrap, launcher.update(bootstrap)))
+			Process client = new ProcessBuilder(command(bootstrap, launcher.files(bootstrap)))
 				.redirectErrorStream(true).redirectOutput(ProcessBuilder.Redirect.DISCARD).start();
 			if (client.waitFor(5, TimeUnit.SECONDS) && client.exitValue() != 0)
 			{
 				throw new IOException("RuneLite closed straight away. Its log is in the .runelite\\logs folder.");
 			}
 			window.dispose();
+		}
+		catch (OutdatedException e)
+		{
+			window.dispose();
+			offerUpdate();
 		}
 		catch (Exception e)
 		{
@@ -107,6 +106,24 @@ public class Launcher
 		}
 	}
 
+	/** The normal RuneLite updates itself whenever it starts. */
+	private static void offerUpdate() throws IOException
+	{
+		String message = "RuneLite needs to update first.\n\nOpen the normal RuneLite, wait for its window to appear,"
+			+ "\nclose it, then start RuneLite with OSRS MCP again.";
+		Path program = Path.of(System.getProperty("user.home"), "AppData", "Local", "RuneLite", "RuneLite.exe");
+		if (!Files.exists(program))
+		{
+			JOptionPane.showMessageDialog(null, message, "OSRS MCP", JOptionPane.INFORMATION_MESSAGE);
+		}
+		else if (JOptionPane.showOptionDialog(null, message, "OSRS MCP", JOptionPane.DEFAULT_OPTION,
+			JOptionPane.INFORMATION_MESSAGE, null, new String[]{"Open RuneLite", "Cancel"}, "Open RuneLite") == 0)
+		{
+			new ProcessBuilder(program.toString()).start();
+		}
+		System.exit(0);
+	}
+
 	private static JFrame showProgress() throws Exception
 	{
 		JFrame[] window = new JFrame[1];
@@ -115,7 +132,7 @@ public class Launcher
 			JProgressBar bar = new JProgressBar();
 			bar.setIndeterminate(true);
 			bar.setStringPainted(true);
-			bar.setString("Getting the latest RuneLite...");
+			bar.setString("Starting RuneLite...");
 			bar.setBorder(BorderFactory.createEmptyBorder(20, 20, 20, 20));
 			window[0] = new JFrame("RuneLite with OSRS MCP");
 			window[0].setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
@@ -132,38 +149,10 @@ public class Launcher
 		return new Gson().fromJson(getText(bootstrapUrl), JsonObject.class);
 	}
 
-	/** Brings the libraries folder up to date and returns the files to put on the classpath. */
-	List<Path> update(JsonObject bootstrap) throws IOException, InterruptedException
+	/** Returns the files to put on the classpath: the installed RuneLite, and the Jagex account sign-in helper. */
+	List<Path> files(JsonObject bootstrap) throws IOException, InterruptedException
 	{
-		List<Download> downloads = downloads(bootstrap);
-		Files.createDirectories(libraries);
 		List<Path> files = new ArrayList<>();
-		for (Download download : downloads)
-		{
-			files.add(fetch(download));
-		}
-
-		// Drop files from older RuneLite versions
-		try (Stream<Path> existing = Files.list(libraries))
-		{
-			for (Path old : existing.filter(p -> !files.contains(p)).collect(Collectors.toList()))
-			{
-				try
-				{
-					Files.deleteIfExists(old);
-				}
-				catch (IOException e)
-				{
-					// still in use by another RuneLite window; removed next time
-				}
-			}
-		}
-		return files;
-	}
-
-	private List<Download> downloads(JsonObject bootstrap) throws IOException, InterruptedException
-	{
-		List<Download> downloads = new ArrayList<>();
 		String login = null;
 		for (JsonElement element : bootstrap.getAsJsonArray("artifacts"))
 		{
@@ -174,35 +163,38 @@ public class Launcher
 			}
 			String name = artifact.get("name").getAsString();
 			String url = artifact.get("path").getAsString();
-			downloads.add(download(name, url, "SHA-256", artifact.get("hash").getAsString()));
+			requireExpected(name, url);
+			Path file = runelite.resolve(name);
+			if (!matches(file, "SHA-256", artifact.get("hash").getAsString()))
+			{
+				throw new OutdatedException();
+			}
+			files.add(file);
 
 			if (name.startsWith("client-"))
 			{
-				// The Jagex account sign-in helper is a dependency of the client, but not in this list
+				// The sign-in helper is a dependency of the client, but the normal RuneLite does not include it
 				Matcher version = LOGIN_VERSION.matcher(getText(URI.create(url.replaceAll("\\.jar$", ".pom"))));
 				if (version.find())
 				{
-					String v = version.group(1);
-					login = repository + "net/runelite/jagexauth/" + v + "/jagexauth-" + v + ".jar";
+					login = repository + "net/runelite/jagexauth/" + version.group(1) + "/jagexauth-" + version.group(1) + ".jar";
 				}
 			}
 		}
 		if (login == null)
 		{
-			throw new IOException("RuneLite's download list has changed. Look for a newer version of OSRS MCP.");
+			throw new IOException("RuneLite has changed. Look for a newer version of OSRS MCP.");
 		}
-		downloads.add(download(login.substring(login.lastIndexOf('/') + 1), login, "SHA-1",
-			getText(URI.create(login + ".sha1")).trim()));
-		return downloads;
+		files.add(signInHelper(login));
+		return files;
 	}
 
-	private Download download(String name, String url, String algorithm, String hash) throws IOException
+	private void requireExpected(String name, String url) throws IOException
 	{
 		if (!FILE_NAME.matcher(name).matches() || !url.startsWith(repository))
 		{
-			throw new IOException("Unexpected download: " + name);
+			throw new IOException("Unexpected file: " + name);
 		}
-		return new Download(name, URI.create(url), algorithm, hash);
 	}
 
 	private static boolean isForThisComputer(JsonObject artifact)
@@ -223,21 +215,24 @@ public class Launcher
 		return false;
 	}
 
-	private Path fetch(Download download) throws IOException, InterruptedException
+	private Path signInHelper(String url) throws IOException, InterruptedException
 	{
-		Path file = libraries.resolve(download.name);
-		if (Files.exists(file) && hash(file, download.algorithm).equalsIgnoreCase(download.hash))
+		String name = url.substring(url.lastIndexOf('/') + 1);
+		requireExpected(name, url);
+		String hash = getText(URI.create(url + ".sha1")).trim();
+		Path file = downloads.resolve(name);
+		if (matches(file, "SHA-1", hash))
 		{
 			return file;
 		}
-		Path partial = Files.createTempFile(libraries, "download", ".part");
+		Files.createDirectories(downloads);
+		Path partial = Files.createTempFile(downloads, "download", ".part");
 		try
 		{
-			HttpResponse<Path> response = http.send(request(download.url), HttpResponse.BodyHandlers.ofFile(partial));
-			requireOk(response);
-			if (!hash(partial, download.algorithm).equalsIgnoreCase(download.hash))
+			requireOk(http.send(request(URI.create(url)), HttpResponse.BodyHandlers.ofFile(partial)));
+			if (!matches(partial, "SHA-1", hash))
 			{
-				throw new IOException(download.name + " did not match its published hash, so it was not used.");
+				throw new IOException(name + " did not match its published hash, so it was not used.");
 			}
 			return Files.move(partial, file, StandardCopyOption.REPLACE_EXISTING);
 		}
@@ -245,6 +240,11 @@ public class Launcher
 		{
 			Files.deleteIfExists(partial);
 		}
+	}
+
+	private static boolean matches(Path file, String algorithm, String hash) throws IOException
+	{
+		return Files.exists(file) && hash(file, algorithm).equalsIgnoreCase(hash);
 	}
 
 	private String getText(URI url) throws IOException, InterruptedException

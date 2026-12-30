@@ -19,8 +19,6 @@ DisableProgramGroupPage=yes
 PrivilegesRequired=lowest
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
-; RuneLite, downloaded the first time it starts
-ExtraDiskSpaceRequired=30000000
 LicenseFile=..\LICENSE
 SetupIconFile=osrs-mcp.ico
 UninstallDisplayIcon={app}\osrs-mcp.ico

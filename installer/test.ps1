@@ -40,8 +40,18 @@ Assert ($config.theme -eq 'dark' -and $config.mcpServers.other.command -eq 'x') 
 Assert ((Get-Content $codex -Raw).Contains($url)) 'Codex is connected'
 Assert ("$(claude mcp get osrs)".Contains($url)) 'Claude Code is connected'
 
-& $java -cp "$app\lib\*" com.osrsmcp.installer.Launcher --check
-Assert ($LASTEXITCODE -eq 0) 'RuneLite downloads and passes its hash checks'
+function Test-RuneLiteReady {
+    & $java -cp "$app\lib\*" com.osrsmcp.installer.Launcher --check 2>&1 | Out-Null
+    $LASTEXITCODE -eq 0
+}
+Assert (-not (Test-Path "$app\libraries")) 'setup downloads nothing'
+Remove-Item "$HOME\.runelite\repository2" -Recurse -Force -ErrorAction SilentlyContinue
+Assert (-not (Test-RuneLiteReady)) 'an out-of-date RuneLite is noticed'
+Start-Process "$env:LOCALAPPDATA\RuneLite\RuneLite.exe"
+foreach ($i in 1..30) { if (Test-RuneLiteReady) { break }; Start-Sleep 2 }
+Assert (Test-RuneLiteReady) 'opening the normal RuneLite once updates it'
+Get-Process RuneLite, java, javaw -ErrorAction SilentlyContinue | Where-Object Path -like "$env:LOCALAPPDATA\RuneLite\*" | Stop-Process -Force
+Assert ((Get-ChildItem "$app\libraries").Name -like 'jagexauth-*.jar') 'only the sign-in helper was downloaded'
 
 # Start it the way a player does, from the shortcut
 $shortcut = "$([Environment]::GetFolderPath('Desktop'))\RuneLite with OSRS MCP.lnk"
@@ -59,7 +69,6 @@ foreach ($i in 1..60) {
 Copy-Item "$HOME\.runelite\logs\client.log" logs -ErrorAction SilentlyContinue
 Assert $ready "RuneLite starts and the plugin answers: $($reply | ConvertTo-Json -Depth 5 -Compress)"
 Assert (Select-String 'logs\client.log' -Pattern 'args: --developer-mode' -Quiet) 'RuneLite is in the mode that offers Jagex account sign-in'
-Assert (Test-Path "$app\libraries\jagexauth-*.jar") 'and the sign-in helper is there'
 
 # Talk to it exactly as Claude Desktop would
 $start = '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-11-25","capabilities":{},"clientInfo":{"name":"test","version":"1"}}}'

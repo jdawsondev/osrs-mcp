@@ -27,9 +27,11 @@ You need [RuneLite](https://runelite.net) installed already; setup stops if it i
    ironman group. Both are off by default because they contact third-party servers.
 6. Open your bank once. The game only sends its contents while it is open, so the plugin remembers them from then on.
 
-Your normal RuneLite shortcut still works, but starts without this plugin. The new shortcut downloads the current RuneLite
-from RuneLite's own servers and checks it before starting; the installer contains no RuneLite or game code. It starts
-RuneLite in developer mode, which is what allows a plugin from outside the Plugin Hub.
+Your normal RuneLite shortcut still works, but starts without this plugin. The new shortcut uses the
+RuneLite you already have; nothing downloads another copy. After a RuneLite update it asks you to open the normal RuneLite
+once, which updates itself. The only extra download is RuneLite's small Jagex account sign-in helper, which the normal
+RuneLite leaves out. The shortcut starts RuneLite in developer mode, which is what allows a plugin from outside the
+Plugin Hub.
 
 If you install Claude or Codex later, run **Connect Claude and Codex** from the Start menu. To update, quit RuneLite and
 Claude, then run the newer installer. To remove everything, including the connections, uninstall **OSRS MCP** in Windows

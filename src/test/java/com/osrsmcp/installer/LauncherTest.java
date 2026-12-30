@@ -20,7 +20,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentLinkedQueue;
-import java.util.stream.Collectors;
 import org.junit.After;
 import org.junit.Before;
 import org.junit.Rule;
@@ -35,7 +34,8 @@ public class LauncherTest
 	private final ConcurrentLinkedQueue<String> requests = new ConcurrentLinkedQueue<>();
 	private HttpServer server;
 	private String repo;
-	private Path libraries;
+	private Path runelite;
+	private Path downloads;
 	private Launcher launcher;
 
 	@Before
@@ -53,12 +53,13 @@ public class LauncherTest
 		});
 		server.start();
 		repo = "http://127.0.0.1:" + server.getAddress().getPort() + "/";
-		libraries = folder.getRoot().toPath().resolve("libraries");
-		launcher = new Launcher(URI.create(repo + "bootstrap.json"), repo, libraries);
+		runelite = folder.newFolder("repository2").toPath();
+		downloads = folder.getRoot().toPath().resolve("libraries");
+		launcher = new Launcher(URI.create(repo + "bootstrap.json"), repo, runelite, downloads);
 
-		files.put("client-1.jar", "client");
+		Files.writeString(runelite.resolve("client-1.jar"), "client");
 		files.put("client-1.pom", "<dependency><artifactId>jagexauth</artifactId>\n <version>0.3</version></dependency>");
-		files.put("win.jar", "windows");
+		Files.writeString(runelite.resolve("win.jar"), "windows");
 		files.put("net/runelite/jagexauth/0.3/jagexauth-0.3.jar", "login");
 		files.put("net/runelite/jagexauth/0.3/jagexauth-0.3.jar.sha1", hash("SHA-1", "login") + "\n");
 	}
@@ -94,36 +95,44 @@ public class LauncherTest
 	}
 
 	@Test
-	public void downloadsOnceAndRemovesOldFiles() throws Exception
+	public void usesTheInstalledRuneLiteAndOnlyFetchesTheSignInHelper() throws Exception
 	{
-		Files.createDirectories(libraries);
-		Files.writeString(libraries.resolve("client-0.jar"), "old");
-		List<String> names = launcher.update(bootstrap()).stream().map(p -> p.getFileName().toString()).collect(Collectors.toList());
-		assertEquals(List.of("client-1.jar", "win.jar", "jagexauth-0.3.jar"), names);
-		assertFalse(Files.exists(libraries.resolve("client-0.jar")));
+		List<Path> found = launcher.files(bootstrap());
+		assertEquals(List.of(runelite.resolve("client-1.jar"), runelite.resolve("win.jar"),
+			downloads.resolve("jagexauth-0.3.jar")), found);
+		assertFalse(requests.stream().anyMatch(r -> r.endsWith("client-1.jar") || r.endsWith("win.jar")));
 
 		requests.clear();
-		launcher.update(bootstrap());
-		assertFalse(requests.contains("client-1.jar"));
-
-		Files.writeString(libraries.resolve("win.jar"), "damaged");
-		launcher.update(bootstrap());
-		assertEquals("windows", Files.readString(libraries.resolve("win.jar")));
+		launcher.files(bootstrap());
+		assertFalse("the helper is only fetched once", requests.stream().anyMatch(r -> r.endsWith(".jar")));
 	}
 
 	@Test
-	public void refusesFilesThatDoNotMatchTheirHash() throws Exception
+	public void asksForAnUpdateWhenRuneLiteIsOutOfDateOrNeverOpened() throws Exception
 	{
-		files.put("win.jar", "tampered");
-		IOException e = assertThrows(IOException.class, () -> launcher.update(bootstrap()));
+		Files.writeString(runelite.resolve("win.jar"), "older");
+		assertThrows(Launcher.OutdatedException.class, () -> launcher.files(bootstrap()));
+		assertEquals("older", Files.readString(runelite.resolve("win.jar")));
+		Files.delete(runelite.resolve("win.jar"));
+		assertThrows(Launcher.OutdatedException.class, () -> launcher.files(bootstrap()));
+	}
+
+	@Test
+	public void refusesASignInHelperThatDoesNotMatchItsHash() throws Exception
+	{
+		files.put("net/runelite/jagexauth/0.3/jagexauth-0.3.jar", "tampered");
+		IOException e = assertThrows(IOException.class, () -> launcher.files(bootstrap()));
 		assertTrue(e.getMessage().contains("hash"));
-		assertFalse(Files.exists(libraries.resolve("win.jar")));
+		assertFalse(Files.exists(downloads.resolve("jagexauth-0.3.jar")));
 	}
 
 	@Test
 	public void refusesOtherServersAndOddFileNames() throws Exception
 	{
-		assertThrows(IOException.class, () -> launcher.update(bootstrap(artifact("x.jar", "http://example.com/x.jar", "x", ""))));
-		assertThrows(IOException.class, () -> launcher.update(bootstrap(artifact("../x.jar", repo + "x.jar", "x", ""))));
+		for (String odd : new String[]{artifact("x.jar", "http://example.com/x.jar", "x", ""), artifact("../x.jar", repo + "x.jar", "x", "")})
+		{
+			IOException e = assertThrows(IOException.class, () -> launcher.files(bootstrap(odd)));
+			assertTrue(e.getMessage().contains("Unexpected"));
+		}
 	}
 }
