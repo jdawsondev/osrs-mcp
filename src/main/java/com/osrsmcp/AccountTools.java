@@ -13,6 +13,7 @@ import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.Callable;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
@@ -33,6 +34,8 @@ import net.runelite.api.Quest;
 import net.runelite.api.QuestState;
 import net.runelite.api.Skill;
 import net.runelite.api.WorldType;
+import net.runelite.api.clan.ClanID;
+import net.runelite.api.clan.ClanSettings;
 import net.runelite.api.coords.WorldPoint;
 import net.runelite.api.gameval.DBTableID;
 import net.runelite.api.gameval.InventoryID;
@@ -42,6 +45,7 @@ import net.runelite.client.callback.ClientThread;
 import net.runelite.client.game.ItemEquipmentStats;
 import net.runelite.client.game.ItemManager;
 import net.runelite.client.game.ItemStats;
+import net.runelite.client.util.Text;
 import net.runelite.http.api.item.ItemPrice;
 
 /** Tools that read the player's own account. Nothing here can act in the game. */
@@ -63,7 +67,9 @@ class AccountTools
 		"melee_strength", "ranged_strength", "magic_damage_percent", "prayer"
 	};
 
-	/** Completion varbits per region: easy, medium, hard, elite. */
+	private static final String[] DIARY_TIERS = {"easy", "medium", "hard", "elite"};
+
+	/** Completion varbits per region, in the order of {@link #DIARY_TIERS}. */
 	private static final Map<String, int[]> DIARIES = new LinkedHashMap<>();
 
 	static
@@ -149,36 +155,93 @@ class AccountTools
 	/** Wraps a handler so that it runs on the client thread, the only place game state may be read. */
 	private McpTool tool(String name, String title, String description, McpTool.Handler handler)
 	{
-		return new McpTool(name, title, description, false, args ->
+		return new McpTool(name, title, description, false, args -> onClientThread(() -> handler.call(args)));
+	}
+
+	private <T> T onClientThread(Callable<T> read) throws Exception
+	{
+		CompletableFuture<T> future = new CompletableFuture<>();
+		clientThread.invokeLater(() ->
 		{
-			CompletableFuture<JsonElement> future = new CompletableFuture<>();
-			clientThread.invokeLater(() ->
-			{
-				try
-				{
-					future.complete(handler.call(args));
-				}
-				catch (Throwable t)
-				{
-					future.completeExceptionally(t);
-				}
-			});
 			try
 			{
-				return future.get(10, TimeUnit.SECONDS);
+				future.complete(read.call());
 			}
-			catch (ExecutionException e)
+			catch (Throwable t)
 			{
-				if (e.getCause() instanceof ToolException)
+				future.completeExceptionally(t);
+			}
+		});
+		try
+		{
+			return future.get(10, TimeUnit.SECONDS);
+		}
+		catch (ExecutionException e)
+		{
+			if (e.getCause() instanceof ToolException)
+			{
+				throw (ToolException) e.getCause();
+			}
+			throw e;
+		}
+		catch (TimeoutException e)
+		{
+			throw new ToolException("RuneLite did not respond in time. It may be loading; try again.");
+		}
+	}
+
+	/** The player's ironman group. Members are listed whether or not they are online. */
+	GroupTools.Group group() throws Exception
+	{
+		return onClientThread(() ->
+		{
+			requireLogin();
+			ClanSettings settings = client.getClanSettings(ClanID.GROUP_IRONMAN);
+			if (settings == null)
+			{
+				throw new ToolException("The player is not in an ironman group, or the game has not sent it yet. "
+					+ "If they are in one, try again in a few seconds.");
+			}
+			List<String> members = new ArrayList<>();
+			settings.getMembers().forEach(m -> members.add(Text.toJagexName(m.getName())));
+			return new GroupTools.Group(settings.getName(), Text.toJagexName(client.getLocalPlayer().getName()), members);
+		});
+	}
+
+	/** The player's own progress, live from the game. */
+	Progress progress() throws Exception
+	{
+		return onClientThread(() ->
+		{
+			requireLogin();
+			Progress p = new Progress();
+			p.source = "live from the game";
+			p.level("Overall", client.getTotalLevel());
+			for (Skill skill : Skill.values())
+			{
+				if (skill != Skill.OVERALL)
 				{
-					throw (ToolException) e.getCause();
+					p.level(skill.getName(), client.getRealSkillLevel(skill));
 				}
-				throw e;
 			}
-			catch (TimeoutException e)
+			p.quests = Progress.questMap();
+			for (Quest quest : Quest.values())
 			{
-				throw new ToolException("RuneLite did not respond in time. It may be loading; try again.");
+				QuestState state = quest.getState(client);
+				p.quests.put(quest.getName(), state == QuestState.FINISHED ? Progress.FINISHED
+					: state == QuestState.IN_PROGRESS ? Progress.IN_PROGRESS : Progress.NOT_STARTED);
 			}
+			p.diaries = new LinkedHashMap<>();
+			DIARIES.forEach((region, varbits) ->
+			{
+				Map<String, Boolean> tiers = new LinkedHashMap<>();
+				for (int i = 0; i < DIARY_TIERS.length; i++)
+				{
+					tiers.put(DIARY_TIERS[i], client.getVarbitValue(varbits[i]) >= 1);
+				}
+				p.diaries.put(region, tiers);
+			});
+			return p;
 		});
 	}
 
@@ -488,14 +551,13 @@ class AccountTools
 	private JsonElement achievements(Args args) throws ToolException
 	{
 		requireLogin();
-		String[] tiers = {"easy", "medium", "hard", "elite"};
 		JsonObject diaries = new JsonObject();
 		DIARIES.forEach((region, varbits) ->
 		{
 			JsonObject o = new JsonObject();
-			for (int i = 0; i < tiers.length; i++)
+			for (int i = 0; i < DIARY_TIERS.length; i++)
 			{
-				o.addProperty(tiers[i], client.getVarbitValue(varbits[i]) >= 1);
+				o.addProperty(DIARY_TIERS[i], client.getVarbitValue(varbits[i]) >= 1);
 			}
 			diaries.add(region, o);
 		});

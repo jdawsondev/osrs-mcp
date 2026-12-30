@@ -20,6 +20,7 @@ import net.runelite.client.config.ConfigManager;
 import net.runelite.client.eventbus.Subscribe;
 import net.runelite.client.events.ConfigChanged;
 import net.runelite.client.game.ItemManager;
+import net.runelite.client.hiscore.HiscoreManager;
 import net.runelite.client.plugins.Plugin;
 import net.runelite.client.plugins.PluginDescriptor;
 import net.runelite.client.ui.ClientToolbar;
@@ -59,6 +60,9 @@ public class OsrsMcpPlugin extends Plugin
 	private OkHttpClient okHttpClient;
 
 	@Inject
+	private HiscoreManager hiscoreManager;
+
+	@Inject
 	private Gson gson;
 
 	private StorageCache storage;
@@ -71,10 +75,12 @@ public class OsrsMcpPlugin extends Plugin
 	{
 		storage = new StorageCache(configManager);
 		AccountTools account = new AccountTools(client, clientThread, itemManager, storage, config);
+		GroupTools group = new GroupTools(account, hiscoreManager, okHttpClient, gson, config);
 		WikiTools wiki = new WikiTools(okHttpClient, gson);
 		server = new McpServer(gson, () ->
 		{
 			List<McpTool> tools = new ArrayList<>(account.tools());
+			tools.addAll(group.tools());
 			if (config.wikiLookups())
 			{
 				tools.addAll(wiki.tools());

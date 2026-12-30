@@ -8,6 +8,7 @@ Things to ask:
 - "What's the best melee setup I own for my Slayer task?"
 - "Which quests can I do right now, and which should I do first?"
 - "What am I missing for Barrows gloves?"
+- "What's the quickest path for our group to finish Song of the Elves?"
 - "How far am I from the hard Ardougne diary?"
 
 ## Set up
@@ -72,18 +73,30 @@ The **OSRS MCP** button in RuneLite's sidebar shows whether the server is runnin
 | `get_slayer` | Task, kills left, points and streak |
 | `get_grand_exchange_offers` | Your current offers |
 | `get_item_prices` | Market price, high alchemy value and buy limit |
+| `get_group` | Your ironman group's members |
+| `get_group_progress` | Each member's levels, quest totals and diary tiers |
+| `compare_group_quests` | Who has finished, started or not started each quest |
 | `wiki_search`, `wiki_page` | OSRS Wiki guides, requirements, stats and drops |
 
 `get_item_prices` and the wiki tools also work while you are logged out. So does `search_storage`, once you have logged in
 since starting RuneLite.
 
+## Ironman groups
+
+Turn on **Group member lookups** in the plugin's settings. It is off by default because it sends your group members' names
+to the official hiscores and the OSRS Wiki.
+
+Levels come from the hiscores. Quests and diaries are only known for members who run the **WikiSync** plugin from
+RuneLite's Plugin Hub and have logged in since installing it.
+
 ## Privacy and safety
 
-- Read-only: no tool can click, type, chat or do anything in the game, and none reads other players.
+- Read-only: no tool can click, type, chat or do anything in the game, and the only other
+  players it can look up are members of your own ironman group.
 - The server listens on `127.0.0.1` only and refuses requests from web pages. It has no password, so other programs
   running on your computer can read the same data.
 - What a tool returns goes to the AI service you connected.
-- Plugin settings can turn off bank sharing and wiki lookups, or change the port.
+- Plugin settings control bank sharing, wiki lookups, group lookups and the port.
 
 ## Limits
 
