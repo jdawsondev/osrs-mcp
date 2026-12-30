@@ -1,67 +1,204 @@
 # OSRS MCP
 
-A RuneLite plugin that lets Claude, Codex or any other MCP client answer questions about **your** Old School RuneScape
-account. It runs a small read-only server inside RuneLite, on your computer only.
+OSRS MCP is a RuneLite plugin. It lets Claude or Codex answer questions about **your** Old School RuneScape account.
 
-Things to ask:
+You can ask questions such as:
 
-- "What's the best melee setup I own for my Slayer task?"
-- "Which quests can I do right now, and which should I do first?"
-- "What am I missing for Barrows gloves?"
-- "What's the quickest path for our group to finish Song of the Elves?"
+- "What is the best melee setup I own for my Slayer task?"
+- "Which quests can I do now, and which quest should I do first?"
+- "What do I still need for Barrows gloves?"
+- "What is the quickest path for our group to finish Song of the Elves?"
 - "How far am I from the hard Ardougne diary?"
+
+The plugin can only read data. It cannot click, type, chat, or do anything in the game.
+
+## How it works
+
+```mermaid
+flowchart TB
+    ai["<b>AI online service</b><br/>Claude or OpenAI"]
+    subgraph pc["Your computer"]
+        desktop["<b>Claude Desktop</b>"]
+        other["<b>Claude Code</b> or <b>Codex</b>"]
+        bridge["<b>Bridge</b><br/>small helper program"]
+        subgraph rl["RuneLite"]
+            plugin["<b>OSRS MCP plugin</b><br/>read only"]
+            game["<b>Your game data</b><br/>levels, gear, bank, quests"]
+        end
+    end
+    web["<b>OSRS Wiki</b> and <b>hiscores</b>"]
+
+    ai <-->|"questions, game data<br/>and answers"| desktop
+    ai <--> other
+    desktop <--> bridge
+    bridge <--> plugin
+    other <--> plugin
+    plugin ---|"reads"| game
+    plugin <-.->|"only if you turn it on"| web
+```
+
+When you ask a question, this occurs:
+
+1. You type a question in Claude or Codex.
+2. The AI decides which data it needs. For example, it can ask for your skills and your bank.
+3. Claude or Codex sends the request to the plugin. The request stays on your computer.
+4. The plugin reads the data from RuneLite and sends it back.
+5. Claude or Codex sends that data to its online service. The AI uses the data to write your answer.
+
+**MCP** (Model Context Protocol) is the standard that AI apps use to get data from other programs.
+
+Claude Desktop cannot connect to the plugin directly. It uses a small helper program, the **bridge**, which passes messages
+between the two. Claude Code and Codex connect directly.
+
+## Common questions
+
+**Can it play the game for me?**
+No. The plugin has no function that controls the game.
+
+**Can it see my password?**
+No. You log in through RuneLite and Jagex. The plugin does not receive your password.
+
+**Who can see my game data?**
+The AI service that you use receives the data that it needs for each answer. Other programs on your computer can also read
+the data from the plugin. Websites and other computers cannot.
+
+**Must RuneLite be open?**
+Yes. Start RuneLite with the **RuneLite with OSRS MCP** shortcut. Without it, Claude and Codex cannot read your account.
+
+**Is it official?**
+No. RuneLite and Jagex did not make or review this plugin.
 
 ## Install on Windows
 
-You need [RuneLite](https://runelite.net) installed already; setup stops if it is not.
+Before you start, install [RuneLite](https://runelite.net) and open it one time. The setup program stops if RuneLite is not
+installed.
 
-1. Download **OSRS-MCP-Setup.exe** from the [latest release](https://github.com/jdawsondev/osrs-mcp/releases/latest)
-   and run it. It needs no administrator rights. The installer is not code-signed, so Windows may warn about an unknown
-   publisher; choose **More info > Run anyway** if you trust this project. To check your download, compare its SHA-256
-   hash with the `.sha256` file in the release.
-2. Leave the apps you use ticked. Setup connects them for you and keeps a copy of any settings file it changes.
-3. Fully quit Claude (from the system tray) or Codex, and reopen it.
-4. Start **RuneLite with OSRS MCP** from the desktop and log in. For a Jagex account, open the Jagex account panel in
-   RuneLite's sidebar, choose **Add Jagex Account**, pick your character, then click **Play Now**.
-5. In RuneLite's **OSRS MCP** settings, turn on **OSRS Wiki lookups**, and **Group member lookups** if you are in an
-   ironman group. Both are off by default because they contact third-party servers.
-6. Open your bank once. The game only sends its contents while it is open, so the plugin remembers them from then on.
+1. Download **OSRS-MCP-Setup.exe** from the [latest release](https://github.com/jdawsondev/osrs-mcp/releases/latest).
+2. Open the file. If Windows shows a warning, select **More info**, then **Run anyway**.
+3. Select the apps that you use, then finish the setup.
+4. Quit Claude or Codex fully, then open it again. For Claude Desktop, quit from the system tray.
+5. Open **RuneLite with OSRS MCP** from your desktop.
+6. Log in. For a Jagex account:
+   1. Open the Jagex account panel in the RuneLite sidebar.
+   2. Select **Add Jagex Account**.
+   3. Select your character, then select **Play Now**.
+7. Open the **OSRS MCP** settings in RuneLite. Turn on **OSRS Wiki lookups**.
+8. If you play in an ironman group, also turn on **Group member lookups**.
+9. Open your bank one time. The plugin can read your bank only after you open it.
+10. Start a new chat in Claude or Codex and ask a question.
 
-Your normal RuneLite shortcut still works, but starts without this plugin. The new shortcut uses the
-RuneLite you already have; nothing downloads another copy. After a RuneLite update it asks you to open the normal RuneLite
-once, which updates itself. The only extra download is RuneLite's small Jagex account sign-in helper, which the normal
-RuneLite leaves out. The shortcut starts RuneLite in developer mode, which is what allows a plugin from outside the
-Plugin Hub.
+Windows shows the warning because the installer does not have a code signature. To make sure that your download is correct,
+compare its SHA-256 hash with the `.sha256` file in the release.
 
-If you install Claude or Codex later, run **Connect Claude and Codex** from the Start menu. To update, quit RuneLite and
-Claude, then run the newer installer. To remove everything, including the connections, uninstall **OSRS MCP** in Windows
-Settings.
+### About the shortcut
 
-## Set up from source
+- Your usual RuneLite shortcut still works, but it does not load this plugin.
+- The new shortcut uses the RuneLite that you already have. It does not download a second copy.
+- After a RuneLite update, the shortcut can ask you to open the usual RuneLite one time. RuneLite then updates itself.
+- On first use, the shortcut downloads one small file from RuneLite. This file is necessary to log in with a Jagex account.
 
-You need a Java Development Kit (JDK) 17 or newer to run Gradle.
+### Update, reconnect or remove
 
-1. In this folder, start RuneLite with the plugin loaded:
+- **To update:** close RuneLite and Claude, then run the new installer.
+- **To connect an app that you installed later:** open **Connect Claude and Codex** from the Start menu.
+- **To remove:** uninstall **OSRS MCP** in Windows Settings. This also removes the connections to Claude and Codex.
+
+## Ironman groups
+
+The plugin can compare the members of your ironman group. Turn on **Group member lookups** to use this function.
+
+- Levels come from the official hiscores.
+- Quests and diaries come from the OSRS Wiki. They are available only for members who use the **WikiSync** plugin.
+
+Ask each member to install **WikiSync** from the RuneLite Plugin Hub and to log in one time. If a member does not do this,
+Claude tells you that their quests are unknown.
+
+## Privacy and safety
+
+**What leaves your computer**
+
+- The AI service that you use receives your questions and the game data for each answer.
+- If you turn on **OSRS Wiki lookups**, the OSRS Wiki receives the searches and page names.
+- If you turn on **Group member lookups**, the hiscores and the OSRS Wiki receive the names of your group members.
+
+The two lookup settings are off by default. You can also stop the plugin from sharing your bank.
+
+**What protects you**
+
+- The plugin accepts connections only from your own computer. It refuses requests from websites.
+- The plugin can look up only the members of your own group, not other players.
+- RuneLite encrypts your login session and keeps it on your computer.
+- The shortcut makes sure that RuneLite's files are genuine before it starts them.
+- Setup makes a copy of each settings file before it changes the file.
+
+**What to be careful about**
+
+- The connection has no password. Any program on your computer can read the same game data.
+- The shortcut starts RuneLite in developer mode. RuneLite requires this mode for a plugin that is not on the Plugin Hub.
+- In developer mode, RuneLite loads all plugins in the `.runelite\sideloaded-plugins` folder. Do not put files there unless
+  you trust them.
+- Download OSRS MCP only from this project's releases page.
+
+## What the AI can read
+
+| Tool | Data |
+| - | - |
+| `get_player` | Name, account type, combat level, total level, quest points, world, location, hitpoints and prayer |
+| `get_skills` | Level, boost, XP, and XP to the next level for each skill |
+| `get_equipment` | Items that you wear, and their total bonuses |
+| `get_inventory` | Items that you carry, and your rune pouch |
+| `get_owned_gear` | All the gear that you own, by slot. It can be sorted by combat stat |
+| `search_storage` | Items and values in your bank, seed vault and group storage |
+| `get_quests` | Quests and miniquests that are finished, started or not started |
+| `get_achievements` | Achievement Diary tiers and Combat Achievements |
+| `get_slayer` | Slayer task, kills left, points and streak |
+| `get_grand_exchange_offers` | Your current Grand Exchange offers |
+| `get_item_prices` | Market price, high alchemy value and buy limit |
+| `get_group` | The members of your ironman group |
+| `get_group_progress` | Levels, quest totals and diary tiers for each group member. For one member, also boss kills |
+| `compare_group_quests` | Which group members finished, started or did not start each quest |
+| `wiki_search`, `wiki_page` | Guides, requirements, stats and drops from the OSRS Wiki |
+
+Most tools need you to be logged in. The item price and wiki tools also work when you are logged out. `search_storage` works
+after you log in one time in the same RuneLite session.
+
+## Limits
+
+- The plugin shows complete diary tiers. It does not show each diary task.
+- The plugin does not show your collection log.
+- The plugin is not on the RuneLite Plugin Hub. The Hub does not accept plugins that
+  [share player information over HTTP](https://github.com/runelite/runelite/wiki/Rejected-or-Rolled-Back-Features), and
+  this plugin does that.
+
+## Run it from the source code
+
+Most people do not need this section. Use it if you want to change the code, or if you do not use Windows.
+
+You need a Java Development Kit (JDK), version 17 or newer.
+
+1. In this folder, start RuneLite with the plugin. On macOS or Linux, use `./gradlew run`.
 
    ```powershell
    .\gradlew.bat run
    ```
 
-2. Log in. For a Jagex account, open the Jagex account panel in RuneLite's sidebar, choose **Add Jagex Account**, pick
-   your character, then click **Play Now**.
-3. In the plugin's settings, turn on **OSRS Wiki lookups** if you want answers to use wiki guides. It is off by default
-   because it contacts a third-party server.
-4. Open your bank once. The game only sends its contents while it is open, so the plugin remembers them from then on.
-5. Connect your assistant. You only do this once.
+2. Do steps 6 to 9 of [Install on Windows](#install-on-windows).
+3. Connect your AI app. You do this only one time.
 
-   Claude Code:
+   For Claude Code:
 
    ```powershell
    claude mcp add --transport http --scope user osrs http://127.0.0.1:8787/mcp
    ```
 
-   Claude Desktop: in **Settings > Developer**, choose **Edit Config** and add this next to the
-   other settings, with the real path on your computer. Then quit Claude fully, from the system tray, and reopen it.
+   For Codex:
+
+   ```powershell
+   codex mcp add osrs --url http://127.0.0.1:8787/mcp
+   ```
+
+   For Claude Desktop, open **Settings > Developer** and select **Edit Config**. Add the text below to the other settings.
+   Use the correct path for your computer. Then quit Claude fully and open it again.
 
    ```json
    "mcpServers": {
@@ -72,86 +209,35 @@ You need a Java Development Kit (JDK) 17 or newer to run Gradle.
    }
    ```
 
-   If you changed the plugin's port, add the server's URL as a second entry in `args`.
+   If you change the port in the plugin settings, use the new port in these addresses. For Claude Desktop, add the full
+   address as a second item in `args`.
 
-   Codex:
+The **OSRS MCP** button in the RuneLite sidebar shows if the plugin is ready. It can also copy these commands.
 
-   ```powershell
-   codex mcp add osrs --url http://127.0.0.1:8787/mcp
-   ```
-
-6. Start a new chat and ask away. RuneLite must be running.
-
-The **OSRS MCP** button in RuneLite's sidebar shows whether the server is running and copies these commands for you.
-
-## What the assistant can see
-
-| Tool | What it returns |
-| - | - |
-| `get_player` | Name, account type, combat and total level, quest points, world, location, hitpoints, prayer |
-| `get_skills` | Level, boost, XP and XP to the next level for every skill |
-| `get_equipment` | Worn items and combined bonuses |
-| `get_inventory` | Carried items and rune pouch |
-| `get_owned_gear` | All gear you own, by slot, sorted by any combat stat |
-| `search_storage` | Bank, seed vault and group storage, with values |
-| `get_quests` | Quests and miniquests by state |
-| `get_achievements` | Achievement Diary tiers and Combat Achievements |
-| `get_slayer` | Task, kills left, points and streak |
-| `get_grand_exchange_offers` | Your current offers |
-| `get_item_prices` | Market price, high alchemy value and buy limit |
-| `get_group` | Your ironman group's members |
-| `get_group_progress` | Each member's levels, quest totals and diary tiers |
-| `compare_group_quests` | Who has finished, started or not started each quest |
-| `wiki_search`, `wiki_page` | OSRS Wiki guides, requirements, stats and drops |
-
-`get_item_prices` and the wiki tools also work while you are logged out. So does `search_storage`, once you have logged in
-since starting RuneLite.
-
-## Ironman groups
-
-Turn on **Group member lookups** in the plugin's settings. It is off by default because it sends your group members' names
-to the official hiscores and the OSRS Wiki.
-
-Levels come from the hiscores. Quests and diaries are only known for members who run the **WikiSync** plugin from
-RuneLite's Plugin Hub and have logged in since installing it.
-
-## Privacy and safety
-
-- Read-only: no tool can click, type, chat or do anything in the game, and the only other
-  players it can look up are members of your own ironman group.
-- The server listens on `127.0.0.1` only and refuses requests from web pages. It has no password, so other programs
-  running on your computer can read the same data.
-- What a tool returns goes to the AI service you connected.
-- Your password never reaches this plugin. You sign in through RuneLite and Jagex, and RuneLite stores the session
-  encrypted on your computer.
-- The Windows shortcut checks RuneLite's signature on its file list, every file's hash, and a fixed hash for the sign-in
-  helper before starting.
-- RuneLite's developer mode also loads any plugin placed in `.runelite\sideloaded-plugins`. Do not put files there that
-  you do not trust.
-- Plugin settings control bank sharing, wiki lookups, group lookups and the port.
-
-## Limits
-
-- Diaries are reported per tier, not per task, and there is no collection log or boss kill count.
-- This is not on the RuneLite Plugin Hub, so it only loads in a client started as described above. The Hub does not
-  accept plugins that [expose player information over HTTP](https://github.com/runelite/runelite/wiki/Rejected-or-Rolled-Back-Features),
-  which is how this one works.
-
-## Development
+### Test the code
 
 ```powershell
 .\gradlew.bat test
 ```
 
-To try a client with a made-up account, without the game, run this and connect to `http://127.0.0.1:8799/mcp`:
+You can also try an AI app with a made-up account. The game is not necessary. Run this command, then connect to
+`http://127.0.0.1:8799/mcp`:
 
 ```powershell
 .\gradlew.bat demo
 ```
 
-GitHub Actions builds the Windows installer on every push, then installs, runs and removes it on a clean machine. To publish
-a release, set `version` in `build.gradle`, describe it in `CHANGELOG.md`, and push a matching tag, such as `v1.2.3`.
+### Publish a release
+
+GitHub Actions builds the Windows installer after each push. It then installs, runs and removes the plugin on a clean
+computer.
+
+1. Set `version` in `build.gradle`.
+2. Add a section for that version to `CHANGELOG.md`. This section becomes the release notes.
+3. Push a tag that matches the version, such as `v1.2.3`.
+
+GitHub publishes the release only if all the tests pass.
 
 ## License
 
-BSD 2-Clause. See [LICENSE](LICENSE). Not affiliated with Jagex or RuneLite.
+BSD 2-Clause. See [LICENSE](LICENSE). This project is not affiliated with Jagex or RuneLite.
