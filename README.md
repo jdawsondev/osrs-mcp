@@ -150,7 +150,7 @@ To try a client with a made-up account, without the game, run this and connect t
 ```
 
 GitHub Actions builds the Windows installer on every push, then installs, runs and removes it on a clean machine. To publish
-a release, set `version` in `build.gradle` and push a matching tag, such as `v1.2.3`.
+a release, set `version` in `build.gradle`, describe it in `CHANGELOG.md`, and push a matching tag, such as `v1.2.3`.
 
 ## License
 
