@@ -97,3 +97,6 @@ Assert (-not $config.mcpServers.osrs -and $config.mcpServers.other -and $config.
 Assert ((Get-Content $codex -Raw) -eq "model = `"x`"`n") 'Codex is back as it was'
 Assert (-not "$(claude mcp get osrs 2>&1)".Contains($url)) 'Claude Code is disconnected'
 Assert (Test-Path "$env:LOCALAPPDATA\RuneLite\RuneLite.exe") 'the normal RuneLite is untouched'
+
+# Otherwise the result would be that of the last command, which fails because the connection is gone
+exit 0
