@@ -248,7 +248,9 @@ public class Connector
 		List<Path> folders = new ArrayList<>();
 		folders.add(home.resolve(".local/bin"));
 		folders.add(roaming.resolve("npm"));
-		for (String folder : System.getenv().getOrDefault("PATH", "").split(";"))
+		// Windows calls this "Path", and only getenv(name) ignores upper and lower case
+		String path = System.getenv("PATH");
+		for (String folder : (path == null ? "" : path).split(";"))
 		{
 			try
 			{
