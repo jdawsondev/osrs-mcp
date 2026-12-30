@@ -43,6 +43,8 @@ Assert ("$(claude mcp get osrs)".Contains($url)) 'Claude Code is connected'
 # Update it while Claude is still open, which keeps the bridge running
 $start = [Diagnostics.ProcessStartInfo]::new($java, "-cp `"$app\lib\osrs-mcp.jar`" ClaudeDesktopBridge")
 $start.RedirectStandardInput = $true
+# As Claude Desktop does. In a shared console, closing the bridge would close this script too.
+$start.CreateNoWindow = $true
 $bridge = [Diagnostics.Process]::Start($start)
 Set-Content "$app\lib\old-version.jar" 'x'
 Assert ((Install $Setup 'logs\update.log') -eq 0) 'setup installs over an existing version'
