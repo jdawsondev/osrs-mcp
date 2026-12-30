@@ -1,0 +1,159 @@
+package com.osrsmcp;
+
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.RETURNS_DEEP_STUBS;
+import static org.mockito.Mockito.doAnswer;
+import static org.mockito.Mockito.doReturn;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
+import static org.mockito.Mockito.withSettings;
+
+import com.google.gson.Gson;
+import java.util.ArrayList;
+import java.util.EnumSet;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import net.runelite.api.Client;
+import net.runelite.api.GameState;
+import net.runelite.api.Item;
+import net.runelite.api.ItemComposition;
+import net.runelite.api.ItemContainer;
+import net.runelite.api.Player;
+import net.runelite.api.Skill;
+import net.runelite.api.WorldType;
+import net.runelite.api.coords.LocalPoint;
+import net.runelite.api.gameval.InventoryID;
+import net.runelite.api.gameval.VarPlayerID;
+import net.runelite.api.gameval.VarbitID;
+import net.runelite.client.callback.ClientThread;
+import net.runelite.client.config.ConfigManager;
+import net.runelite.client.game.ItemEquipmentStats;
+import net.runelite.client.game.ItemManager;
+import net.runelite.client.game.ItemStats;
+import okhttp3.OkHttpClient;
+
+/** A made-up ironman, so the server can be tried without a game login. */
+class FakeAccount
+{
+	static final int WHIP = 4151, SCIMITAR = 4587, COINS = 995, LOBSTER = 379, SHARK_PLACEHOLDER = 14313;
+
+	final Client client = mock(Client.class, withSettings().defaultAnswer(RETURNS_DEEP_STUBS));
+	final ConfigManager configManager = mock(ConfigManager.class);
+	final Map<String, String> saved = new HashMap<>();
+	final StorageCache storage;
+	final AccountTools tools;
+	boolean shareStorage = true;
+
+	FakeAccount()
+	{
+		ItemManager items = mock(ItemManager.class);
+		ClientThread thread = mock(ClientThread.class);
+		doAnswer(i ->
+		{
+			((Runnable) i.getArgument(0)).run();
+			return null;
+		}).when(thread).invokeLater(any(Runnable.class));
+
+		when(client.getGameState()).thenReturn(GameState.LOGGED_IN);
+		Player me = mock(Player.class);
+		when(me.getName()).thenReturn("Test Iron");
+		when(me.getCombatLevel()).thenReturn(87);
+		when(me.getLocalLocation()).thenReturn(new LocalPoint(6400, 6400, -1));
+		when(client.getLocalPlayer()).thenReturn(me);
+		doReturn(EnumSet.of(WorldType.MEMBERS)).when(client).getWorldType();
+		when(client.getRealSkillLevel(any(Skill.class))).thenReturn(70);
+		when(client.getBoostedSkillLevel(any(Skill.class))).thenReturn(70);
+		when(client.getBoostedSkillLevel(Skill.ATTACK)).thenReturn(75);
+		when(client.getSkillExperience(any(Skill.class))).thenReturn(737_627);
+		when(client.getVarbitValue(VarbitID.IRONMAN)).thenReturn(1);
+		when(client.getVarbitValue(VarbitID.VARROCK_DIARY_EASY_COMPLETE)).thenReturn(1);
+		when(client.getVarbitValue(VarbitID.CA_TIER_STATUS_EASY)).thenReturn(2);
+		when(client.getVarbitValue(VarbitID.SLAYER_POINTS)).thenReturn(120);
+		when(client.getVarpValue(VarPlayerID.QP)).thenReturn(150);
+		when(client.getVarpValue(VarPlayerID.SLAYER_COUNT)).thenReturn(42);
+		when(client.getVarpValue(VarPlayerID.SLAYER_TARGET)).thenReturn(7);
+		when(client.getDBRowsByValue(anyInt(), anyInt(), anyInt(), any())).thenReturn(List.of(1));
+		when(client.getDBTableField(anyInt(), anyInt(), anyInt())).thenReturn(new Object[]{"Abyssal Demons"});
+
+		item(items, WHIP, "Abyssal whip", 700_000, -1);
+		item(items, SCIMITAR, "Dragon scimitar", 60_000, -1);
+		item(items, COINS, "Coins", 1, -1);
+		item(items, LOBSTER, "Lobster", 150, -1);
+		item(items, SHARK_PLACEHOLDER, "Shark", 0, 14401);
+		when(items.canonicalize(anyInt())).thenAnswer(i -> i.getArgument(0));
+		when(items.getItemStats(WHIP)).thenReturn(weapon(82, 82));
+		when(items.getItemStats(SCIMITAR)).thenReturn(weapon(67, 66));
+
+		ItemContainer worn = container(new Item(SCIMITAR, 1));
+		when(worn.getItem(3)).thenReturn(new Item(SCIMITAR, 1));
+		ItemContainer inventory = container(new Item(LOBSTER, 1), new Item(LOBSTER, 1), new Item(-1, 0));
+		when(client.getItemContainer(InventoryID.WORN)).thenReturn(worn);
+		when(client.getItemContainer(InventoryID.INV)).thenReturn(inventory);
+
+		when(configManager.getRSProfileKey()).thenReturn("rsprofile.test");
+		when(configManager.getConfiguration(anyString(), anyString(), anyString()))
+			.thenAnswer(i -> saved.get(i.getArgument(1) + "/" + i.getArgument(2)));
+		doAnswer(i -> saved.put(i.getArgument(1) + "/" + i.getArgument(2), i.getArgument(3)))
+			.when(configManager).setConfiguration(eq(OsrsMcpConfig.GROUP), anyString(), anyString(), anyString());
+
+		storage = new StorageCache(configManager);
+		OsrsMcpConfig config = new OsrsMcpConfig()
+		{
+			@Override
+			public boolean shareStorage()
+			{
+				return shareStorage;
+			}
+		};
+		tools = new AccountTools(client, thread, items, storage, config);
+	}
+
+	void openBank()
+	{
+		storage.update(InventoryID.BANK, container(new Item(COINS, 50_000), new Item(WHIP, 1), new Item(SHARK_PLACEHOLDER, 1)));
+	}
+
+	static ItemContainer container(Item... contents)
+	{
+		ItemContainer c = mock(ItemContainer.class);
+		when(c.getItems()).thenReturn(contents);
+		return c;
+	}
+
+	private static void item(ItemManager items, int id, String name, long price, int placeholder)
+	{
+		ItemComposition c = mock(ItemComposition.class);
+		when(c.getMembersName()).thenReturn(name);
+		when(c.getNote()).thenReturn(-1);
+		when(c.getPlaceholderTemplateId()).thenReturn(placeholder);
+		when(items.getItemComposition(id)).thenReturn(c);
+		when(items.getItemPrice(id)).thenReturn(price);
+	}
+
+	private static ItemStats weapon(int slash, int strength)
+	{
+		return new ItemStats(true, 1, 70, ItemEquipmentStats.builder().slot(3).aslash(slash).str(strength).build());
+	}
+
+	/** Serves the made-up account on a real port, to try with a real MCP client. */
+	public static void main(String[] args) throws Exception
+	{
+		FakeAccount account = new FakeAccount();
+		account.openBank();
+		Gson gson = new Gson();
+		WikiTools wiki = new WikiTools(new OkHttpClient(), gson);
+		McpServer server = new McpServer(gson, () ->
+		{
+			List<McpTool> all = new ArrayList<>(account.tools.tools());
+			all.addAll(wiki.tools());
+			return all;
+		});
+		server.start(Integer.parseInt(args[0]));
+		System.out.println("Serving a made-up account on " + OsrsMcpPanel.url(server.port()));
+		Thread.currentThread().join();
+	}
+}

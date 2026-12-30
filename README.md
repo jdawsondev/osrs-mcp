@@ -1,0 +1,108 @@
+# OSRS MCP
+
+A RuneLite plugin that lets Claude, Codex or any other MCP client answer questions about **your** Old School RuneScape
+account. It runs a small read-only server inside RuneLite, on your computer only.
+
+Things to ask:
+
+- "What's the best melee setup I own for my Slayer task?"
+- "Which quests can I do right now, and which should I do first?"
+- "What am I missing for Barrows gloves?"
+- "How far am I from the hard Ardougne diary?"
+
+## Set up
+
+You need a Java Development Kit (JDK) 17 or newer to run Gradle.
+
+1. In this folder, start RuneLite with the plugin loaded:
+
+   ```powershell
+   .\gradlew.bat run
+   ```
+
+2. Log in. For a Jagex account, open the Jagex account panel in RuneLite's sidebar, choose **Add Jagex Account**, pick
+   your character, then click **Play Now**.
+3. In the plugin's settings, turn on **OSRS Wiki lookups** if you want answers to use wiki guides. It is off by default
+   because it contacts a third-party server.
+4. Open your bank once. The game only sends its contents while it is open, so the plugin remembers them from then on.
+5. Connect your assistant. You only do this once.
+
+   Claude Code:
+
+   ```powershell
+   claude mcp add --transport http --scope user osrs http://127.0.0.1:8787/mcp
+   ```
+
+   Claude Desktop (needs Node.js 18 or newer): in **Settings > Developer**, choose **Edit Config** and add this next to the
+   other settings, with the real paths on your computer. Then quit Claude fully, from the system tray, and reopen it.
+
+   ```json
+   "mcpServers": {
+     "osrs": {
+       "command": "C:\\path\\to\\node.exe",
+       "args": ["C:\\path\\to\\osrs-mcp\\claude-desktop-bridge.js"]
+     }
+   }
+   ```
+
+   If you changed the plugin's port, add the server's URL as a second entry in `args`.
+
+   Codex:
+
+   ```powershell
+   codex mcp add osrs --url http://127.0.0.1:8787/mcp
+   ```
+
+6. Start a new chat and ask away. RuneLite must be running.
+
+The **OSRS MCP** button in RuneLite's sidebar shows whether the server is running and copies these commands for you.
+
+## What the assistant can see
+
+| Tool | What it returns |
+| - | - |
+| `get_player` | Name, account type, combat and total level, quest points, world, location, hitpoints, prayer |
+| `get_skills` | Level, boost, XP and XP to the next level for every skill |
+| `get_equipment` | Worn items and combined bonuses |
+| `get_inventory` | Carried items and rune pouch |
+| `get_owned_gear` | All gear you own, by slot, sorted by any combat stat |
+| `search_storage` | Bank, seed vault and group storage, with values |
+| `get_quests` | Quests and miniquests by state |
+| `get_achievements` | Achievement Diary tiers and Combat Achievements |
+| `get_slayer` | Task, kills left, points and streak |
+| `get_grand_exchange_offers` | Your current offers |
+| `get_item_prices` | Market price, high alchemy value and buy limit |
+| `wiki_search`, `wiki_page` | OSRS Wiki guides, requirements, stats and drops |
+
+`search_storage`, `get_item_prices` and the wiki tools also work while you are logged out.
+
+## Privacy and safety
+
+- Read-only: no tool can click, type, chat or do anything in the game, and none reads other players.
+- The server listens on `127.0.0.1` only and refuses requests from web pages. It has no password, so other programs
+  running on your computer can read the same data.
+- What a tool returns goes to the AI service you connected.
+- Plugin settings can turn off bank sharing and wiki lookups, or change the port.
+
+## Limits
+
+- Diaries are reported per tier, not per task, and there is no collection log or boss kill count.
+- This is not on the RuneLite Plugin Hub, so it only loads in a client started with the command above. The Hub does not
+  accept plugins that [expose player information over HTTP](https://github.com/runelite/runelite/wiki/Rejected-or-Rolled-Back-Features),
+  which is how this one works.
+
+## Development
+
+```powershell
+.\gradlew.bat test
+```
+
+To try a client with a made-up account, without the game, run this and connect to `http://127.0.0.1:8799/mcp`:
+
+```powershell
+.\gradlew.bat demo
+```
+
+## License
+
+BSD 2-Clause. See [LICENSE](LICENSE). Not affiliated with Jagex or RuneLite.
