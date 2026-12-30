@@ -15,7 +15,26 @@ repositories {
 
 def runeLiteVersion = 'latest.release'
 
+sourceSets {
+	// The Windows installer's launcher; not part of the plugin
+	installer {
+		java.srcDir layout.buildDirectory.dir('bridge')
+		compileClasspath += sourceSets.main.output
+	}
+	test {
+		compileClasspath += sourceSets.installer.output
+		runtimeClasspath += sourceSets.installer.output
+	}
+}
+
+configurations {
+	installerLibs
+}
+
 dependencies {
+	installerLibs 'com.google.code.gson:gson:2.8.5'
+	installerCompileOnly group: 'net.runelite', name: 'client', version: runeLiteVersion
+
 	compileOnly group: 'net.runelite', name: 'client', version: runeLiteVersion
 
 	testImplementation 'junit:junit:4.13.2'
@@ -52,3 +71,22 @@ tasks.register('demo', JavaExec) {
 	args '8799'
 }
 
+tasks.register('copyBridge', Copy) {
+	from 'ClaudeDesktopBridge.java'
+	into layout.buildDirectory.dir('bridge')
+}
+
+compileInstallerJava.dependsOn copyBridge
+
+// Everything the Windows installer packs, apart from Java itself; see installer/osrs-mcp.iss
+tasks.register('installerJar', Jar) {
+	archiveFileName = 'osrs-mcp.jar'
+	destinationDirectory = layout.buildDirectory.dir('installer/lib')
+	from sourceSets.main.output, sourceSets.installer.output
+}
+
+tasks.register('installerFiles', Copy) {
+	dependsOn installerJar
+	from configurations.installerLibs
+	into layout.buildDirectory.dir('installer/lib')
+}
