@@ -25,7 +25,9 @@ def previous_release(tag):
 
 def scan(lockfile):
     """Returns {(package, vulnerability ID): description}."""
-    result = subprocess.run(["docker", "run", "--rm", "-v", f"{os.getcwd()}:/src", "-w", "/src", SCANNER,
+    # Runs the scanner itself, because the image's own start script reports success when it finds no packages
+    result = subprocess.run(["docker", "run", "--rm", "--entrypoint", "/root/osv-scanner",
+                             "-v", f"{os.getcwd()}:/src", "-w", "/src", SCANNER,
                              "--format=json", f"--lockfile=gradle.lockfile:{lockfile}"],
                             stdout=subprocess.PIPE, text=True)
     # 0 is clean and 1 is vulnerable. Anything else means that the scan did not work, which must not pass as clean.
