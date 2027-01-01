@@ -289,7 +289,7 @@ GitHub Actions scans the project after each push and one time each week:
 
 - **CodeQL** examines the Java code and the workflows. Its results are in the **Security** tab on GitHub. Only people who
   can change this project can see them.
-- **OSV-Scanner** looks for known security problems in the library that the installer includes. The scan fails if it finds
+- **OSV-Scanner** looks for known security problems in the libraries that the installer includes. The scan fails if it finds
   one.
 
 The scans do not include RuneLite's own libraries or the Java runtime. RuneLite updates its libraries. Each new installer

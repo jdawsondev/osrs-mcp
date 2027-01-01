@@ -6,7 +6,7 @@ The section for each version becomes its release notes.
 
 - The OSRS MCP sidebar now shows the plugin's name and version at the top.
 - Updated Gson, the library that the shortcut and setup use to read data, because the old version had a known security problem.
-- GitHub now scans the code and the included library for security problems, and stops a release that adds a known one.
+- GitHub now scans the code and the included libraries for security problems, and stops a release that adds a known one.
 
 **To update:** open **RuneLite with OSRS MCP** and select **Update now**. From version 1.2.0 or older, quit Claude from the system tray, close RuneLite, then download and run **OSRS-MCP-Setup.exe** below. Your settings are kept.
 
