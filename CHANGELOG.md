@@ -2,7 +2,7 @@
 
 The section for each version becomes its release notes.
 
-## Unreleased
+## 1.4.0
 
 **New: diary tasks, combat tasks and collection log**
 
@@ -10,6 +10,9 @@ The section for each version becomes its release notes.
 - Claude can now see each Combat Achievement task and what it asks for. For example: "Which easy combat tasks can I do with the gear that I own?"
 - Claude can compare the diary tasks and combat tasks of your ironman group. This uses **Group member lookups**.
 - Claude can now read your collection log. For example: "Which Zulrah items are missing from my collection log?" First, open your collection log in the game one time and select **Search**.
+- If some of a group member's data is missing, Claude still shows the rest of it.
+
+**To update:** open **RuneLite with OSRS MCP** and select **Update now**. Then quit Claude from the system tray and open it again, so that it finds the new tools. From version 1.2.0 or older, quit Claude from the system tray, close RuneLite, then download and run **OSRS-MCP-Setup.exe** below. Your settings are kept.
 
 ## 1.3.2
 
