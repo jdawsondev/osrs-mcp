@@ -9,7 +9,6 @@ import net.runelite.client.config.Range;
 public interface OsrsMcpConfig extends Config
 {
 	String GROUP = "osrsmcp";
-	int DEFAULT_PORT = 8787;
 
 	@Range(min = 1024, max = 65535)
 	@ConfigItem(
@@ -20,7 +19,7 @@ public interface OsrsMcpConfig extends Config
 	)
 	default int port()
 	{
-		return DEFAULT_PORT;
+		return 8787;
 	}
 
 	@ConfigItem(
@@ -49,7 +48,8 @@ public interface OsrsMcpConfig extends Config
 	@ConfigItem(
 		keyName = "groupLookups",
 		name = "Group member lookups",
-		description = "Let the assistant look up your ironman group's levels, quests and diaries. Sends their names to the official hiscores and to sync.runescape.wiki",
+		description = "Let the assistant look up your ironman group's levels, quests and diaries. "
+			+ "Sends their names to the official hiscores and to sync.runescape.wiki",
 		warning = "This feature submits your IP address to a 3rd-party server not controlled or verified by RuneLite developers",
 		position = 4
 	)

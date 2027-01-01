@@ -12,11 +12,15 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.TreeSet;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
 import java.util.stream.Collectors;
 import net.runelite.client.hiscore.HiscoreEndpoint;
 import net.runelite.client.hiscore.HiscoreManager;
@@ -241,12 +245,20 @@ class GroupTools
 		}
 		// The player's own progress is read live; everyone else is fetched at the same time.
 		Progress mine = names.contains(group.self) ? account.progress() : null;
-		Map<String, Progress> fetched = names.parallelStream().filter(n -> !n.equals(group.self))
-			.collect(Collectors.toConcurrentMap(n -> n, this::fetch));
 		Map<String, Progress> ordered = new LinkedHashMap<>();
-		for (String name : names)
+		ExecutorService threads = Executors.newCachedThreadPool(McpServer::daemonThread); // a group has at most 5 members
+		try
 		{
-			ordered.put(name, name.equals(group.self) ? mine : fetched.get(name));
+			Map<String, Future<Progress>> fetched = new HashMap<>();
+			names.stream().filter(n -> !n.equals(group.self)).forEach(n -> fetched.put(n, threads.submit(() -> fetch(n))));
+			for (String name : names)
+			{
+				ordered.put(name, name.equals(group.self) ? mine : fetched.get(name).get());
+			}
+		}
+		finally
+		{
+			threads.shutdownNow();
 		}
 		if (mine != null && names.size() == 1)
 		{

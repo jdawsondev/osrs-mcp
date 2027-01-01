@@ -19,6 +19,7 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
+import java.util.stream.Collectors;
 import net.runelite.api.Client;
 import net.runelite.api.EnumID;
 import net.runelite.api.EquipmentInventorySlot;
@@ -219,13 +220,7 @@ class AccountTools
 			Progress p = new Progress();
 			p.source = "live from the game";
 			p.level("Overall", client.getTotalLevel());
-			for (Skill skill : Skill.values())
-			{
-				if (skill != Skill.OVERALL)
-				{
-					p.level(skill.getName(), client.getRealSkillLevel(skill));
-				}
-			}
+			trainableSkills().forEach(skill -> p.level(skill.getName(), client.getRealSkillLevel(skill)));
 			p.quests = Progress.questMap();
 			for (Quest quest : Quest.values())
 			{
@@ -233,18 +228,31 @@ class AccountTools
 				p.quests.put(quest.getName(), state == QuestState.FINISHED ? Progress.FINISHED
 					: state == QuestState.IN_PROGRESS ? Progress.IN_PROGRESS : Progress.NOT_STARTED);
 			}
-			p.diaries = new LinkedHashMap<>();
-			DIARIES.forEach((region, varbits) ->
-			{
-				Map<String, Boolean> tiers = new LinkedHashMap<>();
-				for (int i = 0; i < DIARY_TIERS.length; i++)
-				{
-					tiers.put(DIARY_TIERS[i], client.getVarbitValue(varbits[i]) >= 1);
-				}
-				p.diaries.put(region, tiers);
-			});
+			p.diaries = diaries();
 			return p;
 		});
+	}
+
+	/** Region to tier to whether it is complete. */
+	private Map<String, Map<String, Boolean>> diaries()
+	{
+		Map<String, Map<String, Boolean>> diaries = new LinkedHashMap<>();
+		DIARIES.forEach((region, varbits) ->
+		{
+			Map<String, Boolean> tiers = new LinkedHashMap<>();
+			for (int i = 0; i < DIARY_TIERS.length; i++)
+			{
+				tiers.put(DIARY_TIERS[i], client.getVarbitValue(varbits[i]) >= 1);
+			}
+			diaries.put(region, tiers);
+		});
+		return diaries;
+	}
+
+	@SuppressWarnings("deprecation") // RuneLite still lists the total as a skill
+	private static List<Skill> trainableSkills()
+	{
+		return Arrays.stream(Skill.values()).filter(s -> s != Skill.OVERALL).collect(Collectors.toList());
 	}
 
 	void requireLogin() throws ToolException
@@ -269,13 +277,13 @@ class AccountTools
 		o.addProperty("total_xp", client.getOverallExperience());
 		o.addProperty("quest_points", client.getVarpValue(VarPlayerID.QP));
 		Spellbook current = spellbook();
-		o.addProperty("spellbook", current == null ? "unknown" : current.label.toLowerCase());
+		o.addProperty("spellbook", current == null ? "unknown" : current.key());
 		JsonArray unlocked = new JsonArray();
 		for (Spellbook book : Spellbook.values())
 		{
 			if (isUnlocked(book))
 			{
-				unlocked.add(book.label.toLowerCase());
+				unlocked.add(book.key());
 			}
 		}
 		o.add("unlocked_spellbooks", unlocked);
@@ -324,12 +332,8 @@ class AccountTools
 	{
 		requireLogin();
 		JsonObject o = new JsonObject();
-		for (Skill skill : Skill.values())
+		for (Skill skill : trainableSkills())
 		{
-			if (skill == Skill.OVERALL)
-			{
-				continue;
-			}
 			int level = client.getRealSkillLevel(skill);
 			int xp = client.getSkillExperience(skill);
 			JsonObject s = new JsonObject();
@@ -397,7 +401,7 @@ class AccountTools
 			counts.forEach((id, qty) -> items.add(describe(id, qty)));
 		}
 		JsonObject o = new JsonObject();
-		o.addProperty("free_slots", 28 - used);
+		o.addProperty("free_slots", Loadout.INVENTORY_SIZE - used);
 		o.add("items", items);
 
 		JsonArray pouch = new JsonArray();
@@ -622,13 +626,10 @@ class AccountTools
 	{
 		requireLogin();
 		JsonObject diaries = new JsonObject();
-		DIARIES.forEach((region, varbits) ->
+		diaries().forEach((region, tiers) ->
 		{
 			JsonObject o = new JsonObject();
-			for (int i = 0; i < DIARY_TIERS.length; i++)
-			{
-				o.addProperty(DIARY_TIERS[i], client.getVarbitValue(varbits[i]) >= 1);
-			}
+			tiers.forEach(o::addProperty);
 			diaries.add(region, o);
 		});
 

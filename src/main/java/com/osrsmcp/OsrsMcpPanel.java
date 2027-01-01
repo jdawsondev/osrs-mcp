@@ -5,6 +5,7 @@ import java.awt.GridLayout;
 import java.awt.Toolkit;
 import java.awt.datatransfer.StringSelection;
 import java.util.function.Consumer;
+import java.util.function.Supplier;
 import javax.swing.BorderFactory;
 import javax.swing.JButton;
 import javax.swing.JLabel;
@@ -14,7 +15,10 @@ import net.runelite.client.ui.DynamicGridLayout;
 import net.runelite.client.ui.FontManager;
 import net.runelite.client.ui.PluginPanel;
 
-/** Below the plugin's name and version, shows the current loadout, or else whether the server is running and hands out the one-line setup commands. */
+/**
+ * Below the plugin's name and version, shows the current loadout, or else whether the server is running and hands out the
+ * one-line setup commands.
+ */
 class OsrsMcpPanel extends PluginPanel
 {
 	private final JLabel status = new JLabel();
@@ -106,12 +110,7 @@ class OsrsMcpPanel extends PluginPanel
 		return "<html><body style='width:160px'>" + html + "</body></html>";
 	}
 
-	private interface Text
-	{
-		String get();
-	}
-
-	private static JButton copyButton(String label, Text text)
+	private static JButton copyButton(String label, Supplier<String> text)
 	{
 		JButton button = new JButton(label);
 		button.addActionListener(e -> copy(text.get()));
@@ -128,12 +127,12 @@ class OsrsMcpPanel extends PluginPanel
 		return "http://127.0.0.1:" + port + McpServer.PATH;
 	}
 
-	static String claudeCommand(int port)
+	private static String claudeCommand(int port)
 	{
 		return "claude mcp add --transport http --scope user osrs " + url(port);
 	}
 
-	static String codexCommand(int port)
+	private static String codexCommand(int port)
 	{
 		return "codex mcp add osrs --url " + url(port);
 	}

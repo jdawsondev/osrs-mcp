@@ -22,7 +22,8 @@ import org.junit.rules.TemporaryFolder;
 /** Runs the bridge the way Claude Desktop does: as its own Java process. */
 public class ClaudeDesktopBridgeTest
 {
-	private static final String INITIALIZE = "{\"jsonrpc\":\"2.0\",\"id\":0,\"method\":\"initialize\",\"params\":{\"protocolVersion\":\"2025-11-25\"}}";
+	private static final String INITIALIZE = "{\"jsonrpc\":\"2.0\",\"id\":0,\"method\":\"initialize\","
+		+ "\"params\":{\"protocolVersion\":\"2025-11-25\"}}";
 	private static final String LIST = "{\"jsonrpc\":\"2.0\",\"id\":\"list\",\"method\":\"tools/list\"}";
 	// The text holds everything that could trip up JSON scanning, and the id comes last.
 	private static final String CALL = "{ \"jsonrpc\" : \"2.0\", \"method\":\"tools/call\",\"params\":{\"arguments\":"

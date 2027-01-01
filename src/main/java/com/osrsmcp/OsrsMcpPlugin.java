@@ -147,7 +147,8 @@ public class OsrsMcpPlugin extends Plugin
 		});
 
 		panel = new OsrsMcpPanel(loadoutPanel, loadout -> clientThread.invoke(() -> showLoadout(loadout)));
-		navigation = NavigationButton.builder().tooltip(NAME).icon(ImageUtil.loadImageResource(OsrsMcpPlugin.class, "icon.png")).priority(9).panel(panel).build();
+		navigation = NavigationButton.builder().tooltip(NAME)
+			.icon(ImageUtil.loadImageResource(OsrsMcpPlugin.class, "icon.png")).priority(9).panel(panel).build();
 		clientToolbar.addNavigation(navigation);
 		startServer();
 	}

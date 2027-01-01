@@ -19,7 +19,7 @@ class McpTool
 	final String description;
 	final Handler handler;
 	/** True if the tool reaches out to the internet, rather than only reading the game client. */
-	final boolean openWorld;
+	private final boolean openWorld;
 	private final JsonObject properties = new JsonObject();
 	private final JsonArray required = new JsonArray();
 	private boolean readOnly = true;

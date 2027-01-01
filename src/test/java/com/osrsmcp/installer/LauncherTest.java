@@ -65,7 +65,7 @@ public class LauncherTest
 		repo = "http://127.0.0.1:" + server.getAddress().getPort() + "/";
 		runelite = folder.newFolder("repository2").toPath();
 		downloads = folder.getRoot().toPath().resolve("libraries");
-		launcher = new Launcher(URI.create(repo + "bootstrap.json"), repo, runelite, downloads, keys.getPublic(), hash("SHA-256", "login"));
+		launcher = new Launcher(URI.create(repo + "bootstrap.json"), repo, runelite, downloads, keys.getPublic(), hash("login"));
 
 		Files.writeString(runelite.resolve("client-1.jar"), "client");
 		Files.writeString(runelite.resolve("win.jar"), "windows");
@@ -78,15 +78,15 @@ public class LauncherTest
 		server.stop(0);
 	}
 
-	private static String hash(String algorithm, String text) throws Exception
+	private static String hash(String text) throws Exception
 	{
-		byte[] digest = MessageDigest.getInstance(algorithm).digest(text.getBytes(StandardCharsets.UTF_8));
+		byte[] digest = MessageDigest.getInstance("SHA-256").digest(text.getBytes(StandardCharsets.UTF_8));
 		return String.format("%0" + digest.length * 2 + "x", new BigInteger(1, digest));
 	}
 
 	private String artifact(String name, String url, String content, String extra) throws Exception
 	{
-		return "{\"name\":\"" + name + "\",\"path\":\"" + url + "\",\"hash\":\"" + hash("SHA-256", content) + "\"" + extra + "}";
+		return "{\"name\":\"" + name + "\",\"path\":\"" + url + "\",\"hash\":\"" + hash(content) + "\"" + extra + "}";
 	}
 
 	private JsonObject bootstrap(String... more) throws Exception
