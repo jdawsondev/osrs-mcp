@@ -21,6 +21,7 @@ import java.nio.file.Path;
 import java.security.MessageDigest;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.TimeUnit;
 import org.junit.After;
 import org.junit.Before;
 import org.junit.Rule;
@@ -179,7 +180,7 @@ public class UpdateTest
 			.redirectOutput(ProcessBuilder.Redirect.DISCARD).start();
 		assertTrue(Update.isRunning(program));
 		Update.closeBridges(program);
-		assertFalse(process.isAlive());
+		assertTrue(process.waitFor(5, TimeUnit.SECONDS)); // it can look alive for a moment after it was closed
 		assertFalse(Update.isRunning(program));
 	}
 }
