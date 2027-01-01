@@ -175,6 +175,24 @@ class McpTool
 			return s;
 		}
 
+		/** One of the allowed values, or null if it is absent. Anything else is refused, so that it cannot look like "nothing found". */
+		String choice(String key, String... allowed) throws ToolException
+		{
+			String s = string(key, null);
+			for (String a : allowed)
+			{
+				if (a.equalsIgnoreCase(s))
+				{
+					return a;
+				}
+			}
+			if (s != null)
+			{
+				throw new ToolException("Unknown " + key + " '" + s + "'. Use one of: " + String.join(", ", allowed));
+			}
+			return null;
+		}
+
 		/** Entries given as plain names count as one of that item. */
 		List<ItemRequest> items(String key) throws ToolException
 		{

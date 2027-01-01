@@ -96,8 +96,8 @@ class LoadoutTools
 				+ spellbook.quest.getName() + ". Choose another spellbook.");
 		}
 		Loadout loadout = new Loadout(clean(args.requiredString("name"), 50), clean(args.string("notes", ""), 1000), spellbook);
-		Map<Integer, Integer> owned = account.ownedItems(true);
-		Map<Integer, Integer> needed = new LinkedHashMap<>();
+		Map<Integer, Long> owned = account.ownedItems(true);
+		Map<Integer, Long> needed = new LinkedHashMap<>();
 		Map<Integer, String> names = new LinkedHashMap<>();
 		List<String> problems = new ArrayList<>();
 
@@ -167,8 +167,12 @@ class LoadoutTools
 		for (ItemRequest request : args.items("extras"))
 		{
 			Slot item = find(request, owned, problems);
-			if (item != null && loadout.extras.size() < MAX_EXTRAS && loadout.extras.stream().noneMatch(s -> s.id == item.id))
+			if (item != null && loadout.extras.stream().noneMatch(s -> s.id == item.id))
 			{
+				if (loadout.extras.size() == MAX_EXTRAS)
+				{
+					throw new ToolException("A loadout can have at most " + MAX_EXTRAS + " extras. Keep only the most useful ones.");
+				}
 				loadout.extras.add(item);
 				if (!needed.containsKey(item.id))
 				{
@@ -195,11 +199,11 @@ class LoadoutTools
 			throw new ToolException("The loadout is empty. Give it some equipment or inventory.");
 		}
 
-		Map<Integer, Integer> withoutGroup = account.ownedItems(false);
+		Map<Integer, Long> withoutGroup = account.ownedItems(false);
 		JsonArray inGroupStorage = new JsonArray();
 		needed.forEach((id, quantity) ->
 		{
-			if (withoutGroup.getOrDefault(id, 0) < quantity)
+			if (withoutGroup.getOrDefault(id, 0L) < quantity)
 			{
 				inGroupStorage.add(names.get(id));
 			}
@@ -222,14 +226,14 @@ class LoadoutTools
 		return o;
 	}
 
-	private static void need(Slot item, Map<Integer, Integer> needed, Map<Integer, String> names)
+	private static void need(Slot item, Map<Integer, Long> needed, Map<Integer, String> names)
 	{
-		needed.merge(item.id, item.quantity, Integer::sum);
+		needed.merge(item.id, (long) item.quantity, Long::sum);
 		names.put(item.id, item.name);
 	}
 
 	/** Finds an item that the player owns. If there is none, adds the name to the given list. */
-	private Slot find(ItemRequest request, Map<Integer, Integer> owned, List<String> problems)
+	private Slot find(ItemRequest request, Map<Integer, Long> owned, List<String> problems)
 	{
 		Integer id = owned.keySet().stream().filter(i -> nameOf(i).equalsIgnoreCase(request.name)).findFirst().orElse(null);
 		if (id == null && !DOSES.matcher(request.name).matches())
@@ -246,7 +250,7 @@ class LoadoutTools
 		return new Slot(id, item.getMembersName(), request.quantity, item.isStackable());
 	}
 
-	private String otherDosesHint(String name, Map<Integer, Integer> owned)
+	private String otherDosesHint(String name, Map<Integer, Long> owned)
 	{
 		List<String> others = new ArrayList<>();
 		otherDoses(name, owned).forEach((id, quantity) -> others.add(quantity + " x " + nameOf(id)));
@@ -254,7 +258,7 @@ class LoadoutTools
 	}
 
 	/** Owned items with the same name but a different number of doses or charges, fullest first. */
-	private Map<Integer, Integer> otherDoses(String name, Map<Integer, Integer> owned)
+	private Map<Integer, Long> otherDoses(String name, Map<Integer, Long> owned)
 	{
 		Matcher wanted = DOSES.matcher(name);
 		String base = wanted.matches() ? wanted.group(1) : name;
@@ -268,7 +272,7 @@ class LoadoutTools
 			}
 		}
 		ids.sort((a, b) -> Long.compare(doses(b), doses(a)));
-		Map<Integer, Integer> found = new LinkedHashMap<>();
+		Map<Integer, Long> found = new LinkedHashMap<>();
 		ids.forEach(id -> found.put(id, owned.get(id)));
 		return found;
 	}

@@ -4,7 +4,6 @@ import com.google.gson.Gson;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
-import com.google.gson.JsonParseException;
 import com.osrsmcp.McpTool.Args;
 import com.osrsmcp.McpTool.ToolException;
 import java.io.IOException;
@@ -342,8 +341,9 @@ class GroupTools
 			read(json, p);
 			return true;
 		}
-		catch (IOException | JsonParseException | IllegalStateException | ClassCastException e)
+		catch (IOException | RuntimeException e) // whatever the reply contains, the other members can still be shown
 		{
+			log.warn("WikiSync lookup failed", e);
 			problems.add("WikiSync could not be read, so quests and diaries are unknown.");
 			return false;
 		}
