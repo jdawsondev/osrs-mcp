@@ -9,7 +9,7 @@ updates:
       actions:
         patterns: ['*']
 
-  # Only the library that the installer includes
+  # Only Gson, which the installer includes; anything that it needs comes with it
   - package-ecosystem: gradle
     directory: /
     schedule:

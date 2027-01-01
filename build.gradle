@@ -35,7 +35,7 @@ configurations {
 }
 
 dependencies {
-	installerLibs 'com.google.code.gson:gson:2.8.9'
+	installerLibs 'com.google.code.gson:gson:2.15.0'
 	installerCompileOnly group: 'net.runelite', name: 'client', version: runeLiteVersion
 
 	compileOnly group: 'net.runelite', name: 'client', version: runeLiteVersion

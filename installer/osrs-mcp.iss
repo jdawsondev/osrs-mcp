@@ -47,6 +47,8 @@ Source: "..\build\installer\lib\*"; DestDir: "{app}\lib"; Flags: ignoreversion
 Source: "..\build\installer\runtime\*"; DestDir: "{app}\runtime"; Flags: ignoreversion recursesubdirs createallsubdirs
 Source: "..\LICENSE"; DestDir: "{app}"; DestName: "LICENSE.txt"
 Source: "LICENSE-gson.txt"; DestDir: "{app}"
+; The annotations that Gson needs have the same licence, Apache 2.0
+Source: "LICENSE-gson.txt"; DestDir: "{app}"; DestName: "LICENSE-error-prone.txt"
 Source: "osrs-mcp.ico"; DestDir: "{app}"
 
 [Icons]
