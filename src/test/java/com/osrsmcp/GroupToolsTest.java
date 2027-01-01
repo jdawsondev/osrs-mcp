@@ -23,6 +23,7 @@ import java.util.stream.Stream;
 import net.runelite.api.clan.ClanID;
 import net.runelite.api.clan.ClanMember;
 import net.runelite.api.clan.ClanSettings;
+import net.runelite.api.gameval.VarPlayerID;
 import net.runelite.client.hiscore.HiscoreEndpoint;
 import net.runelite.client.hiscore.HiscoreManager;
 import net.runelite.client.hiscore.HiscoreResult;
@@ -37,8 +38,9 @@ import org.junit.Test;
 public class GroupToolsTest
 {
 	private static final String SYNCED = "{\"timestamp\":\"2026-12-01T00:00:00Z\",\"quests\":{\".\":0,"
-		+ "\"Song of the Elves\":0,\"Regicide\":1,\"Cook's Assistant\":2},\"levels\":{\"Agility\":70,\"Mining\":50},"
-		+ "\"achievement_diaries\":{\"Varrock\":{\"Easy\":{\"complete\":true},\"Medium\":{\"complete\":false}}}}";
+		+ "\"Song of the Elves\":0,\"Regicide\":1,\"Cook's Assistant\":2},\"combat_achievements\":[32],\"levels\":{\"Agility\":70,\"Mining\":50},"
+		+ "\"achievement_diaries\":{\"Varrock\":{\"Easy\":{\"complete\":true,\"tasks\":["
+		+ "true,true,true,true,true,true,true,true,true,true,true,true,true,true]},\"Medium\":{\"complete\":false}}}}";
 
 	private final FakeAccount account = new FakeAccount();
 	private final HiscoreManager hiscores = mock(HiscoreManager.class);
@@ -141,6 +143,74 @@ public class GroupToolsTest
 		assertEquals("[\"Cook's Assistant\"]", o.get("finished_by_everyone").toString());
 		assertEquals("[\"Nope\"]", o.get("unrecognised_quest_names").toString());
 		assertTrue(o.getAsJsonObject("members_with_unknown_quests").has("Shy Guy"));
+	}
+
+	@Test
+	public void comparesDiaryTasks() throws Exception
+	{
+		when(account.client.getVarpValue(VarPlayerID.VARROCK_ACHIEVEMENT_DIARY)).thenReturn(1 << 1);
+		JsonObject result = call("compare_group_diary_tasks", "{'region':'Varrock'}");
+		JsonObject easy = result.getAsJsonObject("tiers").getAsJsonObject("easy").getAsJsonObject("not_done_by_everyone");
+		assertEquals("{\"done\":[\"Test Iron\",\"Big Dave\"],\"unknown\":[\"Shy Guy\"]}",
+			easy.get("Browse Thessalia's store.").toString());
+		assertEquals("{\"not_done\":[\"Test Iron\"],\"done\":[\"Big Dave\"],\"unknown\":[\"Shy Guy\"]}",
+			easy.get("Buy a newspaper.").toString());
+		// WikiSync did not send the tasks of this tier.
+		assertEquals("{\"not_done\":[\"Test Iron\"],\"unknown\":[\"Big Dave\",\"Shy Guy\"]}", result.getAsJsonObject("tiers")
+			.getAsJsonObject("medium").getAsJsonObject("not_done_by_everyone").get("Enter the Champions' Guild.").toString());
+		assertTrue(result.getAsJsonObject("members_with_unknown_diaries").get("Shy Guy").getAsString().contains("WikiSync"));
+		assertThrows(McpTool.ToolException.class, () -> call("compare_group_diary_tasks", "{}"));
+	}
+
+	@Test
+	public void missingDiaryDataDoesNotHideAMembersQuests() throws Exception
+	{
+		// WikiSync sends null for what a member has not shared.
+		synced = SYNCED.replace("[true,", "[null,").replace("\"complete\":false", "\"complete\":null");
+		JsonObject easy = call("compare_group_diary_tasks", "{'region':'Varrock','tier':'easy'}").getAsJsonObject("tiers")
+			.getAsJsonObject("easy").getAsJsonObject("not_done_by_everyone");
+		assertEquals("{\"not_done\":[\"Test Iron\"],\"unknown\":[\"Big Dave\",\"Shy Guy\"]}",
+			easy.get("Browse Thessalia's store.").toString());
+		assertEquals("{\"not_done\":[\"Test Iron\"],\"done\":[\"Big Dave\"],\"unknown\":[\"Shy Guy\"]}",
+			easy.get("Buy a newspaper.").toString());
+		assertFalse(call("compare_group_quests", "{}").getAsJsonObject("members_with_unknown_quests").has("Big Dave"));
+	}
+
+	@Test
+	public void anUnreadableDiaryDoesNotHideAMembersQuests() throws Exception
+	{
+		synced = SYNCED.replace("\"tasks\":[", "\"tasks\":[{},");
+		assertFalse(call("compare_group_quests", "{}").getAsJsonObject("members_with_unknown_quests").has("Big Dave"));
+		assertTrue(call("compare_group_diary_tasks", "{'region':'Varrock'}").getAsJsonObject("members_with_unknown_diaries")
+			.get("Big Dave").getAsString().contains("WikiSync"));
+	}
+
+	@Test
+	public void saysHowToShareCombatTasksEvenWhenTheHiscoresHaveAProblem() throws Exception
+	{
+		account.addCombatTasks();
+		synced = SYNCED.replace("\"combat_achievements\":[32]", "\"combat_achievements\":null");
+		when(hiscores.lookup(anyString(), eq(HiscoreEndpoint.NORMAL))).thenReturn(null);
+		String reason = call("compare_group_combat_tasks", "{}").getAsJsonObject("members_with_unknown_tasks")
+			.get("Big Dave").getAsString();
+		assertTrue(reason, reason.contains("WikiSync") && !reason.contains("hiscores"));
+	}
+
+	@Test
+	public void comparesCombatTasks() throws Exception
+	{
+		account.addCombatTasks();
+		when(account.client.getVarpValue(VarPlayerID.CA_TASK_COMPLETED_0)).thenReturn(1 << 31);
+		JsonObject totals = call("compare_group_combat_tasks", "{}");
+		assertEquals("{\"easy\":\"0/1\",\"medium\":\"0/0\",\"hard\":\"0/0\",\"elite\":\"1/1\",\"master\":\"0/0\",\"grandmaster\":\"0/0\"}",
+			totals.getAsJsonObject("done_of_total_by_member").get("Big Dave").toString());
+		assertTrue(totals.getAsJsonObject("members_with_unknown_tasks").get("Shy Guy").getAsString().contains("WikiSync"));
+
+		JsonObject task = call("compare_group_combat_tasks", "{'tier':'elite'}").getAsJsonArray("not_done_by_everyone")
+			.get(0).getAsJsonObject();
+		assertEquals("Nightmare (5-Scale) Speed-Trialist", task.get("name").getAsString());
+		assertEquals("[\"Big Dave\"]", task.get("done").toString());
+		assertEquals("[\"Test Iron\"]", task.get("not_done").toString());
 	}
 
 	@Test

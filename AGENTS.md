@@ -48,6 +48,9 @@ Needs JDK 17 or newer. On macOS or Linux, use `./gradlew`.
 | `McpServer`, `McpTool` | The MCP protocol over HTTP, and how a tool is described |
 | `AccountTools`, `GroupTools`, `WikiTools`, `LoadoutTools` | The tools, by subject |
 | `Loadout`, `LoadoutBank`, `LoadoutPanel` | A loadout, its bank view and its sidebar view |
+| `DiaryTasks`, `diary-tasks.tsv` | Every diary task, and where the game records it |
+| `CombatTasks` | Every combat task, read from the game's own data |
+| `CollectionLog` | The collection log tool, and the last seen list of items |
 | `StorageCache` | The last seen bank, seed vault and group storage |
 | `ClaudeDesktopBridge.java` | Passes messages between Claude Desktop and the plugin |
 | `src/installer/java/` | `Launcher` (the shortcut), `Update` (one-click updates), `Connector` (Claude and Codex settings) |
@@ -64,7 +67,7 @@ Needs JDK 17 or newer. On macOS or Linux, use `./gradlew`.
   `installerLibs` is only for the launcher and setup.
 - `ClaudeDesktopBridge.java` must stay a single file with no dependencies, because it can be run directly with `java`.
 - Read game state only on RuneLite's client thread, and change the sidebar only on the Swing thread. Do not block either.
-- The bank may be unknown until the player opens it. Report unknown data as unknown, not as empty.
+- The bank and the collection log may be unknown until the player opens them. Report unknown data as unknown, not as empty.
 
 ### Add or change a tool
 

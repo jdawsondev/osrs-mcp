@@ -18,12 +18,14 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import net.runelite.api.Client;
+import net.runelite.api.EnumComposition;
 import net.runelite.api.GameState;
 import net.runelite.api.Item;
 import net.runelite.api.ItemComposition;
 import net.runelite.api.ItemContainer;
 import net.runelite.api.Player;
 import net.runelite.api.Skill;
+import net.runelite.api.StructComposition;
 import net.runelite.api.WorldType;
 import net.runelite.api.coords.LocalPoint;
 import net.runelite.api.gameval.InventoryID;
@@ -128,6 +130,40 @@ class FakeAccount
 			shown = loadout;
 			return "shown";
 		});
+	}
+
+	/** Gives the game three combat tasks. The second one excuses groups of up to three. The last one is too new to read. */
+	void addCombatTasks()
+	{
+		EnumComposition types = mock(EnumComposition.class);
+		when(types.getStringValue(3)).thenReturn("Kill Count");
+		when(types.getStringValue(6)).thenReturn("Speed");
+		EnumComposition monsters = mock(EnumComposition.class);
+		when(monsters.getStringValue(1)).thenReturn("Barrows");
+		when(monsters.getStringValue(2)).thenReturn("The Nightmare");
+		when(client.getEnum(3969)).thenReturn(types);
+		when(client.getEnum(3971)).thenReturn(monsters);
+		for (int tier = 3981; tier <= 3986; tier++)
+		{
+			EnumComposition none = mock(EnumComposition.class);
+			when(none.getIntVals()).thenReturn(tier == 3981 ? new int[]{501} : tier == 3984 ? new int[]{502, 503} : new int[0]);
+			when(client.getEnum(tier)).thenReturn(none);
+		}
+		combatTask(501, 31, "Barrows Novice", "Open the Barrows chest 10 times.", 3, 1, 0);
+		combatTask(502, 32, "Nightmare (5-Scale) Speed-Trialist", "Defeat the Nightmare quickly with five players.", 6, 2, 3);
+		combatTask(503, 32 * 21, "Just Like That", "Open the Barrows chest in a new way.", 6, 1, 0);
+	}
+
+	private void combatTask(int struct, int id, String name, String description, int type, int monster, int excused)
+	{
+		StructComposition s = mock(StructComposition.class);
+		when(s.getIntValue(1306)).thenReturn(id);
+		when(s.getStringValue(1308)).thenReturn(name);
+		when(s.getStringValue(1309)).thenReturn(description);
+		when(s.getIntValue(1311)).thenReturn(type);
+		when(s.getIntValue(1312)).thenReturn(monster);
+		when(s.getIntValue(1425)).thenReturn(excused);
+		when(client.getStructComposition(struct)).thenReturn(s);
 	}
 
 	void openBank()

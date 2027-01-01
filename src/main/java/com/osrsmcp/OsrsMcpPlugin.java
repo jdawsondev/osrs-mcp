@@ -95,6 +95,7 @@ public class OsrsMcpPlugin extends Plugin
 	private StorageCache storage;
 	private McpServer server;
 	private OsrsMcpPanel panel;
+	private CollectionLog collectionLog;
 	private LoadoutBank loadoutBank;
 	/** The character that the current loadout was made for. */
 	private volatile String loadoutOwner;
@@ -105,6 +106,8 @@ public class OsrsMcpPlugin extends Plugin
 	{
 		storage = new StorageCache(configManager);
 		AccountTools account = new AccountTools(client, clientThread, itemManager, storage, config);
+		collectionLog = new CollectionLog(client, itemManager, configManager, account);
+		eventBus.register(collectionLog);
 		GroupTools group = new GroupTools(account, hiscoreManager, okHttpClient, gson, config);
 		WikiTools wiki = new WikiTools(okHttpClient, gson);
 		loadoutBank = new LoadoutBank(client, itemManager, eventBus, pluginManager, bankTags, tagManager, layoutManager);
@@ -134,6 +137,7 @@ public class OsrsMcpPlugin extends Plugin
 		server = new McpServer(gson, () ->
 		{
 			List<McpTool> tools = new ArrayList<>(account.tools());
+			tools.addAll(collectionLog.tools());
 			tools.addAll(group.tools());
 			if (config.wikiLookups())
 			{
@@ -160,6 +164,7 @@ public class OsrsMcpPlugin extends Plugin
 		storage.save();
 		clientToolbar.removeNavigation(navigation);
 		eventBus.unregister(loadoutBank);
+		eventBus.unregister(collectionLog);
 		LoadoutBank bank = loadoutBank;
 		clientThread.invoke(() -> bank.show(null));
 	}
