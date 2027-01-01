@@ -1,6 +1,7 @@
 package com.osrsmcp;
 
 import java.time.Instant;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -28,6 +29,17 @@ class StorageCache
 		{
 			this.label = label;
 			this.containerId = containerId;
+		}
+
+		/** What the tools call it. */
+		String key()
+		{
+			return name().toLowerCase();
+		}
+
+		static String[] keys()
+		{
+			return Arrays.stream(values()).map(Storage::key).toArray(String[]::new);
 		}
 	}
 
@@ -104,7 +116,7 @@ class StorageCache
 
 	private static String key(Storage storage)
 	{
-		return "storage_" + storage.name().toLowerCase();
+		return "storage_" + storage.key();
 	}
 
 	static String format(Snapshot snapshot)

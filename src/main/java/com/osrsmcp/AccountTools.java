@@ -67,6 +67,8 @@ class AccountTools
 		"melee_strength", "ranged_strength", "magic_damage_percent", "prayer"
 	};
 
+	private static final String[] QUEST_STATES = {"not_started", "in_progress", "finished"};
+
 	private static final String[] DIARY_TIERS = {"easy", "medium", "hard", "elite"};
 
 	/** Completion varbits per region, in the order of {@link #DIARY_TIERS}. */
@@ -126,7 +128,7 @@ class AccountTools
 				.param("limit", "integer", "Items to return, 1-200 (default 40)"),
 			tool("get_quests", "Quests",
 				"Quests and miniquests with their state, and the totals for each state.", this::quests)
-				.param("status", "string", "Only quests in this state", "not_started", "in_progress", "finished")
+				.param("status", "string", "Only quests in this state", QUEST_STATES)
 				.param("query", "string", "Only quests whose name contains this"),
 			tool("get_achievements", "Diaries and combat achievements",
 				"Completed Achievement Diary tiers by region, and Combat Achievement points and tiers.",
@@ -145,7 +147,7 @@ class AccountTools
 				"Search the player's bank, seed vault and group storage, most valuable stacks first, with the total value. "
 					+ "Contents are from the last time each was opened; the time is given.", this::searchStorage)
 				.param("query", "string", "Only items whose name contains this")
-				.param("location", "string", "Only this storage", "bank", "seed_vault", "group_storage")
+				.param("location", "string", "Only this storage", Storage.keys())
 				.param("offset", "integer", "Items to skip, for paging")
 				.param("limit", "integer", "Items to return, 1-500 (default 100)"));
 		}
@@ -428,11 +430,11 @@ class AccountTools
 
 	/**
 	 * How many of each item the player can use: first worn, then carried, then in the bank, then in group storage.
-	 * Leaves out storage if the player does not share it.
+	 * Leaves out storage if the player does not share it. Totals can be more than one stack, and so more than an int, can hold.
 	 */
-	Map<Integer, Integer> ownedItems(boolean groupStorage)
+	Map<Integer, Long> ownedItems(boolean groupStorage)
 	{
-		Map<Integer, Integer> owned = new LinkedHashMap<>();
+		Map<Integer, Long> owned = new LinkedHashMap<>();
 		for (int container : new int[]{InventoryID.WORN, InventoryID.INV})
 		{
 			ItemContainer items = client.getItemContainer(container);
@@ -442,12 +444,12 @@ class AccountTools
 				{
 					if (item.getId() > 0)
 					{
-						owned.merge(itemManager.canonicalize(item.getId()), item.getQuantity(), Integer::sum);
+						owned.merge(itemManager.canonicalize(item.getId()), (long) item.getQuantity(), Long::sum);
 					}
 				}
 			}
 		}
-		runePouch().forEach((id, qty) -> owned.merge(id, qty, Integer::sum));
+		runePouch().forEach((id, qty) -> owned.merge(id, (long) qty, Long::sum));
 		if (config.shareStorage())
 		{
 			for (Storage s : groupStorage ? new Storage[]{Storage.BANK, Storage.GROUP_STORAGE} : new Storage[]{Storage.BANK})
@@ -459,7 +461,7 @@ class AccountTools
 					{
 						if (!isPlaceholder(id))
 						{
-							owned.merge(itemManager.canonicalize(id), qty, Integer::sum);
+							owned.merge(itemManager.canonicalize(id), (long) qty, Long::sum);
 						}
 					});
 				}
@@ -476,16 +478,8 @@ class AccountTools
 	private JsonElement ownedGear(Args args) throws ToolException
 	{
 		requireLogin();
-		String slotName = args.string("slot", null);
-		String sortBy = args.string("sort_by", null);
-		if (slotName != null && !Arrays.asList(SLOTS).contains(slotName))
-		{
-			throw new ToolException("Unknown slot '" + slotName + "'. Use one of: " + String.join(", ", SLOTS));
-		}
-		if (sortBy != null && !Arrays.asList(GEAR_STATS).contains(sortBy))
-		{
-			throw new ToolException("Unknown stat '" + sortBy + "'. Use one of: " + String.join(", ", GEAR_STATS));
-		}
+		String slotName = args.choice("slot", SLOTS);
+		String sortBy = args.choice("sort_by", GEAR_STATS);
 
 		// Item id to the places it is kept.
 		Map<Integer, List<String>> owned = new LinkedHashMap<>();
@@ -593,7 +587,7 @@ class AccountTools
 	private JsonElement quests(Args args) throws ToolException
 	{
 		requireLogin();
-		String status = args.string("status", null);
+		String status = args.choice("status", QUEST_STATES);
 		String query = args.string("query", "").toLowerCase();
 		Map<QuestState, Integer> totals = new LinkedHashMap<>();
 		for (QuestState state : QuestState.values())
@@ -794,14 +788,14 @@ class AccountTools
 				+ "they never have with this plugin.");
 		}
 		String query = args.string("query", "").toLowerCase();
-		String only = args.string("location", null);
+		String only = args.choice("location", Storage.keys());
 		int offset = args.integer("offset", 0, 0, Integer.MAX_VALUE);
 		int limit = args.integer("limit", 100, 1, 500);
 
 		JsonObject result = new JsonObject();
 		for (Storage s : Storage.values())
 		{
-			if (only != null && !only.equals(s.name().toLowerCase()))
+			if (only != null && !only.equals(s.key()))
 			{
 				continue;
 			}
@@ -810,7 +804,7 @@ class AccountTools
 			{
 				if (only != null || s == Storage.BANK)
 				{
-					result.addProperty(s.name().toLowerCase(), "Not seen yet. Ask the player to log in and open their "
+					result.addProperty(s.key(), "Not seen yet. Ask the player to log in and open their "
 						+ s.label + " once.");
 				}
 				continue;
@@ -840,7 +834,7 @@ class AccountTools
 			o.addProperty("total_value", total);
 			o.addProperty("matching_stacks", matches.size());
 			o.add("items", items);
-			result.add(s.name().toLowerCase(), o);
+			result.add(s.key(), o);
 		}
 		return result;
 	}

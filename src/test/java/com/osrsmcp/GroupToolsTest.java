@@ -44,6 +44,7 @@ public class GroupToolsTest
 	private final HiscoreManager hiscores = mock(HiscoreManager.class);
 	private final ConcurrentLinkedQueue<String> requests = new ConcurrentLinkedQueue<>();
 	private boolean allowed = true;
+	private String synced = SYNCED;
 	private HttpServer wikiSync;
 	private GroupTools tools;
 
@@ -56,7 +57,7 @@ public class GroupToolsTest
 			String path = ex.getRequestURI().getPath();
 			requests.add(path);
 			boolean known = path.equals("/player/Big Dave/STANDARD");
-			byte[] body = (known ? SYNCED : "{\"code\":\"NO_USER_DATA\"}").getBytes(StandardCharsets.UTF_8);
+			byte[] body = (known ? synced : "{\"code\":\"NO_USER_DATA\"}").getBytes(StandardCharsets.UTF_8);
 			ex.sendResponseHeaders(known ? 200 : 400, body.length);
 			ex.getResponseBody().write(body);
 			ex.close();
@@ -189,6 +190,20 @@ public class GroupToolsTest
 		JsonObject dave = call("get_group_progress", "{\"member\":\"Big Dave\"}").getAsJsonObject("members").getAsJsonObject("Big Dave");
 		assertFalse(dave.has("missing_data"));
 		assertEquals(60, dave.getAsJsonObject("levels").get("Mining").getAsInt());
+	}
+
+	@Test
+	public void oneOddReplyDoesNotHideTheOtherMembers() throws Exception
+	{
+		for (String odd : new String[]{"{'quests':{'Regicide':null}}", "{'quests':{'Regicide':'x'}}", "{'quests':[]}", "[]", "oops",
+			"{'quests':{},'achievement_diaries':{'Varrock':{'Easy':{}}}}"})
+		{
+			synced = odd;
+			JsonObject members = call("get_group_progress", "{}").getAsJsonObject("members");
+			assertTrue(odd, members.getAsJsonObject("Big Dave").get("missing_data").getAsString().contains("WikiSync"));
+			assertEquals(65, members.getAsJsonObject("Big Dave").getAsJsonObject("levels").get("Agility").getAsInt());
+			assertTrue(members.getAsJsonObject("Test Iron").has("completed_diary_tiers"));
+		}
 	}
 
 	@Test

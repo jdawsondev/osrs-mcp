@@ -142,7 +142,7 @@ class FakeAccount
 		return c;
 	}
 
-	private static void item(ItemManager items, int id, String name, long price, int placeholder)
+	static void item(ItemManager items, int id, String name, long price, int placeholder)
 	{
 		ItemComposition c = mock(ItemComposition.class);
 		when(c.getMembersName()).thenReturn(name);

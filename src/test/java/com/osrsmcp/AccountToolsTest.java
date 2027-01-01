@@ -101,6 +101,21 @@ public class AccountToolsTest
 	}
 
 	@Test
+	public void refusesUnknownFiltersInsteadOfFindingNothing() throws Exception
+	{
+		account.openBank();
+		for (String[] odd : new String[][]{{"get_quests", "status", "complete"}, {"search_storage", "location", "vault"},
+			{"get_owned_gear", "slot", "hat"}, {"get_owned_gear", "sort_by", "power"}})
+		{
+			McpTool.ToolException e = assertThrows(McpTool.ToolException.class,
+				() -> call(odd[0], "{'" + odd[1] + "':'" + odd[2] + "'}"));
+			assertTrue(e.getMessage(), e.getMessage().startsWith("Unknown " + odd[1] + " '" + odd[2] + "'. Use one of: "));
+		}
+		assertTrue(call("get_quests", "{'status':'Finished'}").getAsJsonObject("quests").has("finished"));
+		assertTrue(call("search_storage", "{'location':'bank'}").has("bank"));
+	}
+
+	@Test
 	public void explainsWhenLoggedOut()
 	{
 		when(account.client.getGameState()).thenReturn(GameState.LOGIN_SCREEN);
