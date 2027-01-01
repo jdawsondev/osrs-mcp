@@ -8,7 +8,9 @@ You can ask questions such as:
 - "Which quests can I do now, and which quest should I do first?"
 - "What do I still need for Barrows gloves?"
 - "What is the quickest path for our group to finish Song of the Elves?"
-- "How far am I from the hard Ardougne diary?"
+- "Which tasks do I still need for the hard Ardougne diary?"
+- "Which Zulrah items are missing from my collection log?"
+- "Which easy combat tasks can I do with the gear that I own?"
 - "Make me a loadout for Vorkath from the gear that I own."
 
 The plugin reads your data and can show a [loadout](#loadouts) in RuneLite. It cannot click, type, chat, or do anything in
@@ -87,7 +89,8 @@ installed.
 7. Open the **OSRS MCP** settings in RuneLite. Turn on **OSRS Wiki lookups**.
 8. If you play in an ironman group, also turn on **Group member lookups**.
 9. Open your bank one time. The plugin can read your bank only after you open it.
-10. Start a new chat in Claude or Codex and ask a question.
+10. Open your collection log one time and select **Search**. See [Collection log](#collection-log).
+11. Start a new chat in Claude or Codex and ask a question.
 
 Windows shows the warning because the installer does not have a code signature. To make sure that your download is correct,
 compare its SHA-256 hash with the `.sha256` file in the release.
@@ -154,12 +157,26 @@ Notes:
 - The AI does not calculate damage. For the highest damage, a plugin such as **Best Gear Setup** is more accurate.
 - To stop this function, turn off **Show loadouts** in the plugin settings.
 
+## Collection log
+
+The plugin can always read your totals and your 12 latest items. The game sends the full list of your items only when you
+search the log. To let the plugin read the list:
+
+1. Open your collection log in the game.
+2. Select **Search**. You do not have to type anything.
+3. Wait a few seconds, then close the log.
+
+Do this one time for each character. RuneLite remembers the list, and the plugin adds new items from your 12 latest items.
+If some items are still not in the list, Claude tells you to select **Search** again.
+
+The plugin ignores the collection logs of other players.
+
 ## Ironman groups
 
 The plugin can compare the members of your ironman group. Turn on **Group member lookups** to use this function.
 
 - Levels come from the official hiscores.
-- Quests and diaries come from the OSRS Wiki. They are available only for members who use the **WikiSync** plugin.
+- Quests, diaries and combat tasks come from the OSRS Wiki. They are available only for members who use the **WikiSync** plugin.
 
 Ask each member to install **WikiSync** from the RuneLite Plugin Hub and to log in one time. If a member does not do this,
 Claude tells you that their quests are unknown.
@@ -206,12 +223,17 @@ The two lookup settings are off by default. You can also stop the plugin from sh
 | `search_storage` | Items and values in your bank, seed vault and group storage |
 | `get_quests` | Quests and miniquests that are finished, started or not started |
 | `get_achievements` | Achievement Diary tiers and Combat Achievements |
+| `get_diary_tasks` | Each Achievement Diary task that you did or did not do, by region and tier |
+| `get_combat_tasks` | Each Combat Achievement task that you did or did not do, by tier, type and monster |
+| `get_collection_log` | Collection log totals, latest items, and the items that you have or do not have on each page |
 | `get_slayer` | Slayer task, kills left, points and streak |
 | `get_grand_exchange_offers` | Your current Grand Exchange offers |
 | `get_item_prices` | Market price, high alchemy value and buy limit |
 | `get_group` | The members of your ironman group |
 | `get_group_progress` | Levels, quest totals and diary tiers for each group member. For one member, also boss kills |
 | `compare_group_quests` | Which group members finished, started or did not start each quest |
+| `compare_group_diary_tasks` | Which group members did each Achievement Diary task in a region |
+| `compare_group_combat_tasks` | Which group members did each Combat Achievement task |
 | `wiki_search`, `wiki_page` | Guides, requirements, stats and drops from the OSRS Wiki |
 | `show_loadout`, `clear_loadout` | Shows or removes a loadout in the sidebar and the bank view. Does not read more data |
 
@@ -220,8 +242,9 @@ after you log in one time in the same RuneLite session.
 
 ## Limits
 
-- The plugin shows complete diary tiers. It does not show each diary task.
-- The plugin does not show your collection log.
+- The plugin does not show the requirements of diary tasks. The AI reads them from the OSRS Wiki.
+- The plugin shows a diary task or combat task as done or not done. It does not show partial progress, such as 15 of 25 kills.
+- The plugin cannot read your full collection log until you [select Search](#collection-log) in the game.
 - The plugin is not on the RuneLite Plugin Hub. The Hub does not accept plugins that
   [share player information over HTTP](https://github.com/runelite/runelite/wiki/Rejected-or-Rolled-Back-Features), and
   this plugin does that.
@@ -238,7 +261,7 @@ You need a Java Development Kit (JDK), version 17 or newer.
    .\gradlew.bat run
    ```
 
-2. Do steps 6 to 9 of [Install on Windows](#install-on-windows).
+2. Do steps 6 to 10 of [Install on Windows](#install-on-windows).
 3. Connect your AI app. You do this only one time.
 
    For Claude Code:
@@ -296,7 +319,7 @@ The code style rules are in `config/checkstyle/checkstyle.xml`.
 
 ### Security scans
 
-GitHub Actions scans the project after each push and one time each week:
+GitHub Actions scans each pull request and each change to `main`. It also scans the project one time each week:
 
 - **CodeQL** examines the Java code and the workflows. Its results are in the **Security** tab on GitHub. Only people who
   can change this project can see them.
@@ -316,7 +339,7 @@ If you change an `installerLibs` version in `build.gradle`, update the list that
 
 ### Publish a release
 
-GitHub Actions builds the Windows installer after each push. It then installs, runs and removes the plugin on a clean
+GitHub Actions builds the Windows installer for each pull request and each change to `main`. It then installs, runs and removes the plugin on a clean
 computer.
 
 1. Set the version in `build.gradle`, `runelite-plugin.properties` and `OsrsMcpPlugin.java`.
@@ -333,3 +356,7 @@ If a vulnerability does not affect this project, add its ID and a reason to
 ## License
 
 BSD 2-Clause. See [LICENSE](LICENSE). This project is not affiliated with Jagex or RuneLite.
+
+The names of the diary tasks come from the [OSRS Wiki](https://oldschool.runescape.wiki). The places where the game records
+them were compared with the [WikiSync](https://github.com/weirdgloop/WikiSync) and
+[Quest Helper](https://github.com/Zoinkwiz/quest-helper) projects.

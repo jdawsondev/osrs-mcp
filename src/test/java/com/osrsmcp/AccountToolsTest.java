@@ -1,15 +1,20 @@
 package com.osrsmcp;
 
+import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
+import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.Mockito.when;
 
 import com.google.gson.Gson;
 import com.google.gson.JsonObject;
+import java.util.List;
 import net.runelite.api.GameState;
+import net.runelite.api.gameval.VarPlayerID;
+import net.runelite.api.gameval.VarbitID;
 import org.junit.Test;
 
 public class AccountToolsTest
@@ -60,6 +65,84 @@ public class AccountToolsTest
 	}
 
 	@Test
+	public void listsDiaryTasks() throws Exception
+	{
+		when(account.client.getVarpValue(VarPlayerID.VARROCK_ACHIEVEMENT_DIARY)).thenReturn(1 << 1 | 1 << 31);
+		when(account.client.getVarpValue(VarPlayerID.DESERT_ACHIEVEMENT_DIARY2)).thenReturn(1 << 9);
+		when(account.client.getVarbitValue(VarbitID.ATJUN_EASY_BANANA)).thenReturn(4);
+		when(account.client.getVarbitValue(VarbitID.ATJUN_EASY_SEAWEED)).thenReturn(5);
+
+		JsonObject varrock = call("get_diary_tasks", "{'region':'varrock'}").getAsJsonObject("Varrock");
+		JsonObject easy = varrock.getAsJsonObject("easy");
+		assertEquals(1, easy.get("tasks_done").getAsInt());
+		assertEquals(14, easy.get("tasks_total").getAsInt());
+		assertEquals(13, easy.getAsJsonArray("not_done").size());
+		assertEquals("Have Aubury teleport you to the Essence mine.", easy.getAsJsonArray("not_done").get(0).getAsString());
+		assertEquals("the last bit counts", 1, varrock.getAsJsonObject("hard").get("tasks_done").getAsInt());
+
+		// Ironmen have their own marker for this task.
+		assertEquals("[\"Teleport to Pollnivneach with a redirected teleport to house tablet.\"]",
+			call("get_diary_tasks", "{'region':'Desert','tier':'medium','status':'done'}")
+				.getAsJsonObject("Desert").getAsJsonObject("medium").get("done").toString());
+
+		// Four bananas of five is not done yet.
+		assertEquals("[\"Collect 5 seaweed from anywhere on Karamja.\"]",
+			call("get_diary_tasks", "{'region':'Karamja','status':'done'}")
+				.getAsJsonObject("Karamja").getAsJsonObject("easy").get("done").toString());
+		assertEquals(12, call("get_diary_tasks", "{'tier':'elite'}").size());
+	}
+
+	@Test
+	public void everyDiaryTaskHasItsOwnMarker()
+	{
+		assertEquals(492, DiaryTasks.ALL.values().stream().flatMap(t -> t.values().stream()).mapToInt(List::size).sum());
+		DiaryTasks.ALL.values().forEach(t -> assertArrayEquals(DiaryTasks.TIERS, t.keySet().toArray()));
+		// With nothing recorded, no task is done. With everything recorded, all are.
+		DiaryTasks.read(account.client).values().forEach(t -> t.values().forEach(done -> assertFalse(done.contains(true))));
+		when(account.client.getVarpValue(anyInt())).thenReturn(-1);
+		when(account.client.getVarbitValue(anyInt())).thenReturn(5);
+		DiaryTasks.read(account.client).values().forEach(t -> t.values().forEach(done -> assertFalse(done.contains(false))));
+	}
+
+	@Test
+	public void listsCombatTasks() throws Exception
+	{
+		account.addCombatTasks();
+		when(account.client.getVarpValue(VarPlayerID.CA_TASK_COMPLETED_0)).thenReturn(1 << 31);
+		JsonObject totals = call("get_combat_tasks", "{}");
+		assertEquals("1/1", totals.getAsJsonObject("done_of_total_by_tier").get("easy").getAsString());
+		assertEquals("0/1", totals.getAsJsonObject("done_of_total_by_tier").get("elite").getAsString());
+		assertEquals("1/1", totals.getAsJsonObject("done_of_total_by_monster").get("Barrows").getAsString());
+
+		JsonObject done = call("get_combat_tasks", "{'type':'kill count','status':'done'}").getAsJsonArray("done").get(0).getAsJsonObject();
+		assertEquals("Barrows Novice", done.get("name").getAsString());
+		assertEquals("Open the Barrows chest 10 times.", done.get("description").getAsString());
+		assertEquals("Barrows", done.get("monster").getAsString());
+		assertEquals(1, call("get_combat_tasks", "{'monster':'nightmare'}").getAsJsonArray("not_done").size());
+
+		// It is not known whether a task in a new place is done, so it is neither listed nor counted as left to do.
+		assertTrue(totals.get("new_tasks").getAsString().startsWith("1 new tasks"));
+		JsonObject barrows = call("get_combat_tasks", "{'monster':'barrows'}");
+		assertEquals(0, barrows.getAsJsonArray("not_done").size());
+		assertEquals(1, barrows.get("tasks_total").getAsInt());
+		assertTrue(barrows.get("new_tasks").getAsString().startsWith("1 new tasks"));
+
+		McpTool.ToolException e = assertThrows(McpTool.ToolException.class, () -> call("get_combat_tasks", "{'monster':'Zulrah'}"));
+		assertTrue(e.getMessage(), e.getMessage().endsWith("[Barrows, The Nightmare]"));
+	}
+
+	@Test
+	public void leavesOutCombatTasksThatTheGroupIsExcusedFrom() throws Exception
+	{
+		account.addCombatTasks();
+		when(account.client.getVarbitValue(VarbitID.IRONMAN)).thenReturn(4);
+		when(account.client.getVarbitValue(VarbitID.GIM_GROUPSIZE)).thenReturn(3);
+		assertFalse(call("get_combat_tasks", "{}").getAsJsonObject("done_of_total_by_monster").has("The Nightmare"));
+		when(account.client.getVarbitValue(VarbitID.GIM_GROUPSIZE)).thenReturn(4);
+		assertTrue(call("get_combat_tasks", "{}").getAsJsonObject("done_of_total_by_monster").has("The Nightmare"));
+	}
+
+	@Test
 	public void bankIsRememberedAcrossSessionsWithoutPlaceholders() throws Exception
 	{
 		assertTrue(call("search_storage", "{}").get("bank").getAsString().contains("open their bank"));
@@ -105,7 +188,8 @@ public class AccountToolsTest
 	{
 		account.openBank();
 		for (String[] odd : new String[][]{{"get_quests", "status", "complete"}, {"search_storage", "location", "vault"},
-			{"get_owned_gear", "slot", "hat"}, {"get_owned_gear", "sort_by", "power"}})
+			{"get_owned_gear", "slot", "hat"}, {"get_owned_gear", "sort_by", "power"}, {"get_diary_tasks", "region", "Lumbridge"},
+			{"get_diary_tasks", "status", "finished"}, {"get_combat_tasks", "tier", "expert"}})
 		{
 			McpTool.ToolException e = assertThrows(McpTool.ToolException.class,
 				() -> call(odd[0], "{'" + odd[1] + "':'" + odd[2] + "'}"));

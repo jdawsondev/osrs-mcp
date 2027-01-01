@@ -48,7 +48,7 @@ public interface OsrsMcpConfig extends Config
 	@ConfigItem(
 		keyName = "groupLookups",
 		name = "Group member lookups",
-		description = "Let the assistant look up your ironman group's levels, quests and diaries. "
+		description = "Let the assistant look up your ironman group's levels, quests, diaries and combat tasks. "
 			+ "Sends their names to the official hiscores and to sync.runescape.wiki",
 		warning = "This feature submits your IP address to a 3rd-party server not controlled or verified by RuneLite developers",
 		position = 4

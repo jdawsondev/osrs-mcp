@@ -2,6 +2,15 @@
 
 The section for each version becomes its release notes.
 
+## Unreleased
+
+**New: diary tasks, combat tasks and collection log**
+
+- Claude can now see each Achievement Diary task, and not only complete tiers. For example: "Which tasks do I still need for the hard Ardougne diary?"
+- Claude can now see each Combat Achievement task and what it asks for. For example: "Which easy combat tasks can I do with the gear that I own?"
+- Claude can compare the diary tasks and combat tasks of your ironman group. This uses **Group member lookups**.
+- Claude can now read your collection log. For example: "Which Zulrah items are missing from my collection log?" First, open your collection log in the game one time and select **Search**.
+
 ## 1.3.2
 
 - Group questions now work when the data of one member cannot be read. Before, one problem stopped the answer for the whole group.

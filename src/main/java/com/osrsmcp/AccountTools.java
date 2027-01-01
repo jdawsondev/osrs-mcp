@@ -70,9 +70,7 @@ class AccountTools
 
 	private static final String[] QUEST_STATES = {"not_started", "in_progress", "finished"};
 
-	private static final String[] DIARY_TIERS = {"easy", "medium", "hard", "elite"};
-
-	/** Completion varbits per region, in the order of {@link #DIARY_TIERS}. */
+	/** Completion varbits per region, in the order of {@link DiaryTasks#TIERS}. */
 	private static final Map<String, int[]> DIARIES = new LinkedHashMap<>();
 
 	static
@@ -134,6 +132,22 @@ class AccountTools
 			tool("get_achievements", "Diaries and combat achievements",
 				"Completed Achievement Diary tiers by region, and Combat Achievement points and tiers.",
 				this::achievements),
+			tool("get_diary_tasks", "Diary tasks",
+				"The individual Achievement Diary tasks that the player has or has not done, by region and tier. Use it to "
+					+ "find what is left for a diary. Requirements are not included; read the wiki page '<Region> Diary' "
+					+ "and compare them with the player's skills and quests.", this::diaryTasks)
+				.param("region", "string", "Only this region", DiaryTasks.regions())
+				.param("tier", "string", "Only this tier", DiaryTasks.TIERS)
+				.param("status", "string", "Which tasks to list (default not_done)", "not_done", "done"),
+			CombatTasks.withFilters(tool("get_combat_tasks", "Combat tasks",
+				"The individual Combat Achievement tasks that the player has or has not done, with what each one asks for. "
+					+ "Without a filter it gives totals by tier and monster. Partial progress, such as 15 of 25 kills, is not "
+					+ "available. Strategies are on the wiki.", args ->
+				{
+					requireLogin();
+					return CombatTasks.describe(client, args);
+				}))
+				.param("status", "string", "Which tasks to list (default not_done)", "not_done", "done"),
 			tool("get_slayer", "Slayer",
 				"Current Slayer task, kills remaining, points and task streak.", this::slayer),
 			tool("get_grand_exchange_offers", "Grand Exchange offers",
@@ -229,7 +243,18 @@ class AccountTools
 					: state == QuestState.IN_PROGRESS ? Progress.IN_PROGRESS : Progress.NOT_STARTED);
 			}
 			p.diaries = diaries();
+			p.diaryTasks = DiaryTasks.read(client);
+			p.combatTasks = CombatTasks.done(client);
 			return p;
+		});
+	}
+
+	List<CombatTasks.Task> combatTasks() throws Exception
+	{
+		return onClientThread(() ->
+		{
+			requireLogin();
+			return CombatTasks.read(client);
 		});
 	}
 
@@ -240,9 +265,9 @@ class AccountTools
 		DIARIES.forEach((region, varbits) ->
 		{
 			Map<String, Boolean> tiers = new LinkedHashMap<>();
-			for (int i = 0; i < DIARY_TIERS.length; i++)
+			for (int i = 0; i < DiaryTasks.TIERS.length; i++)
 			{
-				tiers.put(DIARY_TIERS[i], client.getVarbitValue(varbits[i]) >= 1);
+				tiers.put(DiaryTasks.TIERS[i], client.getVarbitValue(varbits[i]) >= 1);
 			}
 			diaries.put(region, tiers);
 		});
@@ -657,6 +682,39 @@ class AccountTools
 		o.addProperty("diary_note", "Karamja easy, medium and hard only count once the reward has been claimed.");
 		o.add("combat_achievements", combat);
 		return o;
+	}
+
+	private JsonElement diaryTasks(Args args) throws ToolException
+	{
+		requireLogin();
+		String region = args.choice("region", DiaryTasks.regions());
+		String tier = args.choice("tier", DiaryTasks.TIERS);
+		boolean wanted = "done".equals(args.choice("status", "not_done", "done"));
+		JsonObject regions = new JsonObject();
+		DiaryTasks.ALL.forEach((r, tiers) ->
+		{
+			if (region != null && !region.equals(r))
+			{
+				return;
+			}
+			JsonObject byTier = new JsonObject();
+			tiers.forEach((t, tasks) ->
+			{
+				if (tier != null && !tier.equals(t))
+				{
+					return;
+				}
+				JsonArray listed = new JsonArray();
+				tasks.stream().filter(task -> task.isDone(client) == wanted).forEach(task -> listed.add(task.name));
+				JsonObject o = new JsonObject();
+				o.addProperty("tasks_done", wanted ? listed.size() : tasks.size() - listed.size());
+				o.addProperty("tasks_total", tasks.size());
+				o.add(wanted ? "done" : "not_done", listed);
+				byTier.add(t, o);
+			});
+			regions.add(r, byTier);
+		});
+		return regions;
 	}
 
 	private JsonElement slayer(Args args) throws ToolException
