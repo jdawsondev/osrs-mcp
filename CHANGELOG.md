@@ -2,6 +2,15 @@
 
 The section for each version becomes its release notes.
 
+## 1.3.2
+
+- Group questions now work when the data of one member cannot be read. Before, one problem stopped the answer for the whole group.
+- Claude now sees an error when it asks for a quest status or a storage place that does not exist. Before, it saw an empty answer and could tell you that you have nothing.
+- A loadout with more than 40 extra items now gives a clear message. Before, some items were left out without a message.
+- Very large amounts, such as billions of coins, are now counted correctly.
+
+**To update:** open **RuneLite with OSRS MCP** and select **Update now**. From version 1.2.0 or older, quit Claude from the system tray, close RuneLite, then download and run **OSRS-MCP-Setup.exe** below. Your settings are kept.
+
 ## 1.3.1
 
 - The OSRS MCP sidebar now shows the plugin's name and version at the top.
