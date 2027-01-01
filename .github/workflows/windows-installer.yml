@@ -1,9 +1,9 @@
 name: Windows installer
 
-# Builds and tests the installer on every change. Pushing a tag such as v1.2.3 also publishes it as a release.
+# Builds and tests the installer for every pull request and on main. Pushing a tag such as v1.2.3 also publishes it as a release.
 on:
   push:
-    branches: ['**']
+    branches: [main] # other branches are checked by their pull request
     tags: ['v*']
   pull_request:
   workflow_dispatch:

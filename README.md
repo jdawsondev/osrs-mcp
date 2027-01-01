@@ -319,7 +319,7 @@ The code style rules are in `config/checkstyle/checkstyle.xml`.
 
 ### Security scans
 
-GitHub Actions scans the project after each push and one time each week:
+GitHub Actions scans each pull request and each change to `main`. It also scans the project one time each week:
 
 - **CodeQL** examines the Java code and the workflows. Its results are in the **Security** tab on GitHub. Only people who
   can change this project can see them.
@@ -339,7 +339,7 @@ If you change an `installerLibs` version in `build.gradle`, update the list that
 
 ### Publish a release
 
-GitHub Actions builds the Windows installer after each push. It then installs, runs and removes the plugin on a clean
+GitHub Actions builds the Windows installer for each pull request and each change to `main`. It then installs, runs and removes the plugin on a clean
 computer.
 
 1. Set the version in `build.gradle`, `runelite-plugin.properties` and `OsrsMcpPlugin.java`.
