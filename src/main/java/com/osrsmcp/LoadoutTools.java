@@ -83,6 +83,34 @@ class LoadoutTools
 	private JsonElement show(Args args) throws ToolException
 	{
 		account.requireLogin();
+		Loadout loadout = new Loadout(clean(args.requiredString("name"), 50), clean(args.string("notes", ""), 1000), spellbook(args));
+		Needs needs = new Needs(account.ownedItems(true));
+		addEquipment(loadout, needs, args.items("equipment"));
+		int slotsUsed = addInventory(loadout, needs, args.items("inventory"));
+		addRunePouch(loadout, needs, args.items("rune_pouch"));
+		addExtras(loadout, needs, args.items("extras"));
+		requireOwned(needs);
+
+		JsonObject o = new JsonObject();
+		o.addProperty("shown", loadout.name);
+		o.addProperty("bank", display.show(loadout));
+		o.addProperty("inventory_slots_used", slotsUsed);
+		Spellbook current = account.spellbook();
+		if (current != null && current != loadout.spellbook)
+		{
+			o.addProperty("switch_spellbook", "The player is on the " + current.label + " spellbook. Tell them to change to "
+				+ loadout.spellbook.label + " first.");
+		}
+		JsonArray inGroupStorage = onlyInGroupStorage(needs);
+		if (inGroupStorage.size() > 0)
+		{
+			o.add("take_from_group_storage", inGroupStorage);
+		}
+		return o;
+	}
+
+	private Spellbook spellbook(Args args) throws ToolException
+	{
 		args.requiredString("spellbook");
 		Spellbook spellbook = Spellbook.valueOf(args.choice("spellbook", Spellbook.keys()).toUpperCase());
 		if (!account.isUnlocked(spellbook))
@@ -90,15 +118,14 @@ class LoadoutTools
 			throw new ToolException("The player has not unlocked the " + spellbook.label + " spellbook, which needs "
 				+ spellbook.quest.getName() + ". Choose another spellbook.");
 		}
-		Loadout loadout = new Loadout(clean(args.requiredString("name"), 50), clean(args.string("notes", ""), 1000), spellbook);
-		Map<Integer, Long> owned = account.ownedItems(true);
-		Map<Integer, Long> needed = new LinkedHashMap<>();
-		Map<Integer, String> names = new LinkedHashMap<>();
-		List<String> problems = new ArrayList<>();
+		return spellbook;
+	}
 
-		for (ItemRequest request : args.items("equipment"))
+	private void addEquipment(Loadout loadout, Needs needs, List<ItemRequest> requests) throws ToolException
+	{
+		for (ItemRequest request : requests)
 		{
-			Slot item = find(request, owned, problems);
+			Slot item = find(request, needs);
 			if (item == null)
 			{
 				continue;
@@ -114,7 +141,7 @@ class LoadoutTools
 				throw new ToolException(other.name + " and " + item.name + " use the same slot. Put one in inventory.");
 			}
 			loadout.equipment[stats.getSlot()] = item;
-			need(item, needed, names);
+			needs.add(item);
 		}
 		Slot weapon = loadout.equipment[EquipmentInventorySlot.WEAPON.getSlotIdx()];
 		Slot shield = loadout.equipment[EquipmentInventorySlot.SHIELD.getSlotIdx()];
@@ -122,11 +149,15 @@ class LoadoutTools
 		{
 			throw new ToolException(weapon.name + " is two-handed, so " + shield.name + " cannot be worn with it.");
 		}
+	}
 
+	/** @return how many slots are used */
+	private int addInventory(Loadout loadout, Needs needs, List<ItemRequest> requests) throws ToolException
+	{
 		int used = 0;
-		for (ItemRequest request : args.items("inventory"))
+		for (ItemRequest request : requests)
 		{
-			Slot item = find(request, owned, problems);
+			Slot item = find(request, needs);
 			if (item == null)
 			{
 				continue;
@@ -140,13 +171,17 @@ class LoadoutTools
 			{
 				loadout.inventory[used++] = item.stackable ? item : new Slot(item.id, item.name, 1, false);
 			}
-			need(item, needed, names);
+			needs.add(item);
 		}
+		return used;
+	}
 
+	private void addRunePouch(Loadout loadout, Needs needs, List<ItemRequest> requests) throws ToolException
+	{
 		int runes = 0;
-		for (ItemRequest request : args.items("rune_pouch"))
+		for (ItemRequest request : requests)
 		{
-			Slot item = find(request, owned, problems);
+			Slot item = find(request, needs);
 			if (item == null)
 			{
 				continue;
@@ -156,30 +191,40 @@ class LoadoutTools
 				throw new ToolException("The rune pouch holds at most 4 kinds of rune here. Put the others in inventory.");
 			}
 			loadout.runePouch[runes++] = item;
-			need(item, needed, names);
+			needs.add(item);
 		}
+	}
 
-		for (ItemRequest request : args.items("extras"))
+	private void addExtras(Loadout loadout, Needs needs, List<ItemRequest> requests) throws ToolException
+	{
+		for (ItemRequest request : requests)
 		{
-			Slot item = find(request, owned, problems);
-			if (item != null && loadout.extras.stream().noneMatch(s -> s.id == item.id))
+			Slot item = find(request, needs);
+			if (item == null || loadout.extras.stream().anyMatch(s -> s.id == item.id))
 			{
-				if (loadout.extras.size() == MAX_EXTRAS)
-				{
-					throw new ToolException("A loadout can have at most " + MAX_EXTRAS + " extras. Keep only the most useful ones.");
-				}
-				loadout.extras.add(item);
-				if (!needed.containsKey(item.id))
-				{
-					need(item, needed, names);
-				}
+				continue;
+			}
+			if (loadout.extras.size() == MAX_EXTRAS)
+			{
+				throw new ToolException("A loadout can have at most " + MAX_EXTRAS + " extras. Keep only the most useful ones.");
+			}
+			loadout.extras.add(item);
+			if (!needs.quantities.containsKey(item.id)) // it may be a refill of something that is carried
+			{
+				needs.add(item);
 			}
 		}
-		needed.forEach((id, quantity) ->
+	}
+
+	private void requireOwned(Needs needs) throws ToolException
+	{
+		List<String> problems = new ArrayList<>(needs.notOwned);
+		needs.quantities.forEach((id, quantity) ->
 		{
-			if (owned.get(id) < quantity)
+			if (needs.owned.get(id) < quantity)
 			{
-				problems.add(names.get(id) + " (has " + owned.get(id) + ", needs " + quantity + ")" + otherDosesHint(names.get(id), owned));
+				problems.add(nameOf(id) + " (has " + needs.owned.get(id) + ", needs " + quantity + ")"
+					+ otherDosesHint(nameOf(id), needs.owned));
 			}
 		});
 		if (!problems.isEmpty())
@@ -189,56 +234,57 @@ class LoadoutTools
 				+ (account.isBankUnknown() ? " Their bank is not available, so only worn and carried items count. They may need to "
 				+ "open their bank once or turn on sharing it in the plugin settings." : ""));
 		}
-		if (needed.isEmpty())
+		if (needs.quantities.isEmpty())
 		{
 			throw new ToolException("The loadout is empty. Give it some equipment or inventory.");
 		}
+	}
 
+	/** Names of items that the player does not have enough of without their group's storage. */
+	private JsonArray onlyInGroupStorage(Needs needs)
+	{
 		Map<Integer, Long> withoutGroup = account.ownedItems(false);
-		JsonArray inGroupStorage = new JsonArray();
-		needed.forEach((id, quantity) ->
+		JsonArray names = new JsonArray();
+		needs.quantities.forEach((id, quantity) ->
 		{
 			if (withoutGroup.getOrDefault(id, 0L) < quantity)
 			{
-				inGroupStorage.add(names.get(id));
+				names.add(nameOf(id));
 			}
 		});
-
-		JsonObject o = new JsonObject();
-		o.addProperty("shown", loadout.name);
-		o.addProperty("bank", display.show(loadout));
-		o.addProperty("inventory_slots_used", used);
-		Spellbook current = account.spellbook();
-		if (current != null && current != spellbook)
-		{
-			o.addProperty("switch_spellbook", "The player is on the " + current.label + " spellbook. Tell them to change to "
-				+ spellbook.label + " first.");
-		}
-		if (inGroupStorage.size() > 0)
-		{
-			o.add("take_from_group_storage", inGroupStorage);
-		}
-		return o;
+		return names;
 	}
 
-	private static void need(Slot item, Map<Integer, Long> needed, Map<Integer, String> names)
+	/** What a loadout takes, compared with what the player owns. */
+	private static class Needs
 	{
-		needed.merge(item.id, (long) item.quantity, Long::sum);
-		names.put(item.id, item.name);
+		final Map<Integer, Long> owned;
+		final Map<Integer, Long> quantities = new LinkedHashMap<>();
+		final List<String> notOwned = new ArrayList<>();
+
+		Needs(Map<Integer, Long> owned)
+		{
+			this.owned = owned;
+		}
+
+		void add(Slot item)
+		{
+			quantities.merge(item.id, (long) item.quantity, Long::sum);
+		}
 	}
 
-	/** Finds an item that the player owns. If there is none, adds the name to the given list. */
-	private Slot find(ItemRequest request, Map<Integer, Long> owned, List<String> problems)
+	/** Finds an item that the player owns. If there is none, notes that and returns null. */
+	private Slot find(ItemRequest request, Needs needs)
 	{
-		Integer id = owned.keySet().stream().filter(i -> nameOf(i).equalsIgnoreCase(request.name)).findFirst().orElse(null);
+		Integer id = needs.owned.keySet().stream().filter(i -> nameOf(i).equalsIgnoreCase(request.name)).findFirst().orElse(null);
 		if (id == null && !DOSES.matcher(request.name).matches())
 		{
 			// A potion or charged item named without its doses: use the fullest one owned.
-			id = otherDoses(request.name, owned).keySet().stream().findFirst().orElse(null);
+			id = otherDoses(request.name, needs.owned).keySet().stream().findFirst().orElse(null);
 		}
 		if (id == null)
 		{
-			problems.add(request.name + otherDosesHint(request.name, owned));
+			needs.notOwned.add(request.name + otherDosesHint(request.name, needs.owned));
 			return null;
 		}
 		ItemComposition item = itemManager.getItemComposition(id);
