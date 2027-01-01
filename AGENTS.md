@@ -29,6 +29,7 @@ Needs JDK 17 or newer. On macOS or Linux, use `./gradlew`.
 | - | - |
 | `.\gradlew.bat test` | Run all unit tests |
 | `.\gradlew.bat test --tests com.osrsmcp.McpServerTest` | Run one test class |
+| `.\gradlew.bat lint -PfailOnWarnings --warning-mode fail` | Check the code style and compiler warnings, as GitHub does |
 | `.\gradlew.bat run` | Start RuneLite with the plugin, in developer mode |
 | `.\gradlew.bat demo` | Serve a made-up account at `http://127.0.0.1:8799/mcp`, without the game |
 | `.\gradlew.bat installerFiles` | Build the files that the installer packs |
@@ -51,12 +52,14 @@ Needs JDK 17 or newer. On macOS or Linux, use `./gradlew`.
 | `ClaudeDesktopBridge.java` | Passes messages between Claude Desktop and the plugin |
 | `src/installer/java/` | `Launcher` (the shortcut), `Update` (one-click updates), `Connector` (Claude and Codex settings) |
 | `installer/` | The Inno Setup script, and the test of the finished installer |
-| `.github/` | The installer build, security scans, release check and Dependabot |
+| `config/checkstyle/` | The code style rules that `lint` checks |
+| `.github/` | The installer build, lint, security scans, release check and Dependabot |
 
 ## Code
 
 - Use Java 11 language features and APIs only, although it builds and ships with Java 17.
 - Use tabs, and put braces on their own line. Keep comments short, and explain why rather than what.
+- Run `lint` before you finish, and fix what it finds. Suppress a warning only with a comment that says why.
 - Avoid new dependencies. Use what RuneLite already supplies. The plugin runs with RuneLite's older Gson; the newer one in
   `installerLibs` is only for the launcher and setup.
 - `ClaudeDesktopBridge.java` must stay a single file with no dependencies, because it can be run directly with `java`.
@@ -81,8 +84,8 @@ common words and one action in each step. Update the README's privacy section if
 1. Set the same version in `build.gradle`, `runelite-plugin.properties` and `OsrsMcpPlugin.VERSION`. `VersionTest` checks
    that they match.
 2. Add a section for the version to `CHANGELOG.md`. It becomes the release notes, which players see before they update.
-3. Push to `main` and wait for both workflows to pass. Read the CodeQL results in the **Security** tab too, because they do
-   not stop a release.
+3. Push to `main` and wait for all workflows to pass. Check **Lint** and the CodeQL results in the **Security** tab yourself,
+   because they do not stop a release.
 4. Push a tag such as `v1.2.3`.
 
 If you change an `installerLibs` version, update `gradle.lockfile` too:
