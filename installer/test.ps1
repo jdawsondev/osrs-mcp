@@ -89,6 +89,15 @@ Assert ("$tools".Contains('Old School RuneScape')) 'Claude Desktop''s bridge rea
 
 Get-Process javaw | Where-Object Path -like "$app\*" | Stop-Process -Force
 Start-Sleep 2
+
+# Install the way "Update now" in the launcher does
+$update = Start-Process $Setup '/SILENT /NORESTART /startrunelite=1 /LOG=logs\one-click.log' -PassThru
+Assert ($update.WaitForExit(120000) -and $update.ExitCode -eq 0) 'a one-click update installs without questions'
+foreach ($i in 1..15) { if (Get-Process javaw -ErrorAction SilentlyContinue | Where-Object Path -like "$app\*") { break }; Start-Sleep 1 }
+Assert (Get-Process javaw -ErrorAction SilentlyContinue | Where-Object Path -like "$app\*") 'and starts RuneLite again'
+Assert ((Get-Content $claude -Raw | ConvertFrom-Json).mcpServers.osrs.command -eq $java) 'and stays connected'
+Get-Process javaw -ErrorAction SilentlyContinue | Where-Object Path -like "$app\*" | Stop-Process -Force
+Start-Sleep 2
 Start-Process "$app\unins000.exe" '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART' -Wait
 foreach ($i in 1..15) { if (Test-Path $app) { Start-Sleep 1 } }
 Assert (-not (Test-Path $app)) 'uninstalling removes every file'

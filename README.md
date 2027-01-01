@@ -101,13 +101,17 @@ compare its SHA-256 hash with the `.sha256` file in the release.
 
 ### Update
 
-The shortcut tells you when a new version is available. It does not install the update.
+When a new version is available, the shortcut shows a message with the release notes.
 
-1. Select **Download** in the message. The releases page opens.
-2. Download the new **OSRS-MCP-Setup.exe**.
-3. Close RuneLite. Quit Claude fully from the system tray.
-4. Run the new installer. It replaces the old version and keeps your settings.
-5. Open Claude and **RuneLite with OSRS MCP** again.
+1. Read the notes, then select **Update now**.
+2. If RuneLite with OSRS MCP is open, close it. Then select **Continue**.
+3. Wait. The shortcut downloads the new version, checks the download, and installs it. Then RuneLite starts.
+4. If Claude was open, quit it fully from the system tray, then open it again.
+
+The update keeps your settings.
+
+Versions 1.2.0 and older cannot do this. For those versions, download **OSRS-MCP-Setup.exe** from the
+[latest release](https://github.com/jdawsondev/osrs-mcp/releases/latest). Quit Claude, close RuneLite, then run the file.
 
 If you select **Not now**, RuneLite starts as usual. RuneLite installs its own updates separately.
 
@@ -168,7 +172,9 @@ Claude tells you that their quests are unknown.
 - If you turn on **OSRS Wiki lookups**, the OSRS Wiki receives the searches and page names.
 - If you turn on **Group member lookups**, the hiscores and the OSRS Wiki receive the names of your group members.
 
-- When you open the shortcut, it asks GitHub for the number of the latest version. It does not send game data.
+- When you open the shortcut, it asks GitHub for the latest versions and their release notes. It does not send game data.
+- The shortcut downloads and installs an update only if you select **Update now**. It uses only files from this project's
+  releases page, and it checks each download against the hash that GitHub gives.
 
 The two lookup settings are off by default. You can also stop the plugin from sharing your bank.
 

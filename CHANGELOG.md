@@ -2,6 +2,16 @@
 
 The section for each version becomes its release notes.
 
+## 1.3.0
+
+**New: update with one click**
+
+- When a new version is available, the shortcut shows what is new. Select **Update now** to install it, or **Not now** to play.
+- The shortcut downloads the update from the releases page, checks it, installs it, and starts RuneLite again.
+- It never updates without asking you.
+
+**To update:** this time, quit Claude from the system tray, close RuneLite, then download and run **OSRS-MCP-Setup.exe** below. Your settings are kept. Later versions can update from the shortcut.
+
 ## 1.2.0
 
 **New: loadouts**

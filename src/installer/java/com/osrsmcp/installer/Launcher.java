@@ -26,7 +26,6 @@ import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
-import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
 import java.util.regex.Pattern;
 import javax.swing.BorderFactory;
@@ -34,6 +33,7 @@ import javax.swing.JFrame;
 import javax.swing.JOptionPane;
 import javax.swing.JProgressBar;
 import javax.swing.SwingUtilities;
+import javax.swing.UIManager;
 
 /**
  * Starts the RuneLite that is already installed, with this plugin loaded. Its files are checked against RuneLite's
@@ -92,23 +92,21 @@ public class Launcher
 			return;
 		}
 
-		JFrame window = showProgress();
+		UIManager.setLookAndFeel(UIManager.getSystemLookAndFeelClassName());
+		Path updates = app.resolve("update");
+		Update.cleanUp(updates);
+		JProgressBar bar = new JProgressBar();
+		JFrame window = showProgress(bar);
 		try
 		{
-			CompletableFuture<String> update = CompletableFuture.supplyAsync(() ->
-				UpdateCheck.newerVersion(launcher.http, UpdateCheck.LATEST, UpdateCheck.currentVersion()));
+			// First, so that a new version can still be installed if this one can no longer start RuneLite
+			Update update = Update.find(launcher.http, Update.RELEASES, Update.DOWNLOADS, Update.currentVersion());
+			if (offerUpdate(update, window, bar, updates))
+			{
+				System.exit(0);
+			}
 			JsonObject bootstrap = launcher.bootstrap();
 			List<Path> files = launcher.files(bootstrap);
-			String newer = update.get();
-			if (newer != null)
-			{
-				window.setVisible(false);
-				if (UpdateCheck.offer(newer))
-				{
-					System.exit(0);
-				}
-				window.setVisible(true);
-			}
 			Process client = new ProcessBuilder(command(bootstrap, files))
 				.redirectErrorStream(true).redirectOutput(ProcessBuilder.Redirect.DISCARD).start();
 			if (client.waitFor(5, TimeUnit.SECONDS) && client.exitValue() != 0)
@@ -120,7 +118,7 @@ public class Launcher
 		catch (OutdatedException e)
 		{
 			window.dispose();
-			offerUpdate();
+			askToUpdateRuneLite();
 		}
 		catch (Exception e)
 		{
@@ -131,8 +129,48 @@ public class Launcher
 		}
 	}
 
+	/** Returns true if the installer of a newer version was started. */
+	private static boolean offerUpdate(Update update, JFrame window, JProgressBar bar, Path folder) throws IOException
+	{
+		if (update == null)
+		{
+			return false;
+		}
+		window.setVisible(false);
+		boolean started = false;
+		if (update.offer() && Update.waitUntilRuneLiteIsClosed(Path.of(System.getProperty("java.home"), "bin", "javaw.exe")))
+		{
+			window.setVisible(true);
+			SwingUtilities.invokeLater(() ->
+			{
+				bar.setIndeterminate(false);
+				bar.setString("Downloading OSRS MCP " + update.version + "...");
+			});
+			try
+			{
+				Path installer = update.download(folder,
+					percent -> SwingUtilities.invokeLater(() -> bar.setValue(percent)));
+				Update.closeBridges(Path.of(System.getProperty("java.home"), "bin", "java.exe"));
+				Update.install(installer);
+				started = true;
+			}
+			catch (Exception e)
+			{
+				window.setVisible(false);
+				Update.explainFailure(e);
+			}
+			SwingUtilities.invokeLater(() ->
+			{
+				bar.setIndeterminate(true);
+				bar.setString("Starting RuneLite...");
+			});
+		}
+		window.setVisible(!started);
+		return started;
+	}
+
 	/** The normal RuneLite updates itself whenever it starts. */
-	private static void offerUpdate() throws IOException
+	private static void askToUpdateRuneLite() throws IOException
 	{
 		String message = "RuneLite needs to update first.\n\nOpen the normal RuneLite, wait for its window to appear,"
 			+ "\nclose it, then start RuneLite with OSRS MCP again.";
@@ -149,12 +187,11 @@ public class Launcher
 		System.exit(0);
 	}
 
-	private static JFrame showProgress() throws Exception
+	private static JFrame showProgress(JProgressBar bar) throws Exception
 	{
 		JFrame[] window = new JFrame[1];
 		SwingUtilities.invokeAndWait(() ->
 		{
-			JProgressBar bar = new JProgressBar();
 			bar.setIndeterminate(true);
 			bar.setStringPainted(true);
 			bar.setString("Starting RuneLite...");
@@ -268,7 +305,7 @@ public class Launcher
 		}
 	}
 
-	private static boolean matches(Path file, String hash) throws IOException
+	static boolean matches(Path file, String hash) throws IOException
 	{
 		return Files.exists(file) && hash(file).equalsIgnoreCase(hash);
 	}
@@ -285,7 +322,7 @@ public class Launcher
 		return HttpRequest.newBuilder(url).timeout(Duration.ofMinutes(2)).build();
 	}
 
-	private static void requireOk(HttpResponse<?> response) throws IOException
+	static void requireOk(HttpResponse<?> response) throws IOException
 	{
 		if (response.statusCode() != 200)
 		{

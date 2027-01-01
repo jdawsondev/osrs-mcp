@@ -57,12 +57,15 @@ Name: "{userdesktop}\RuneLite with OSRS MCP"; Filename: "{#Javaw}"; Parameters: 
 [Run]
 Filename: "{#Java}"; Parameters: "{#Classpath} com.osrsmcp.installer.Connector connect {code:ConnectorOptions}"; StatusMsg: "Connecting Claude and Codex..."; Flags: runhidden; Tasks: desktop code codex
 Filename: "{#Javaw}"; Parameters: "{#Classpath} com.osrsmcp.installer.Launcher"; WorkingDir: "{app}"; Description: "Start RuneLite with OSRS MCP"; Flags: postinstall nowait skipifsilent
+; After "Update now" in the launcher, which installs without the wizard
+Filename: "{#Javaw}"; Parameters: "{#Classpath} com.osrsmcp.installer.Launcher"; WorkingDir: "{app}"; Flags: nowait; Check: StartRuneLite
 
 [UninstallRun]
 Filename: "{#Java}"; Parameters: "{#Classpath} com.osrsmcp.installer.Connector disconnect desktop code codex"; Flags: runhidden; RunOnceId: "Disconnect"
 
 [UninstallDelete]
 Type: filesandordirs; Name: "{app}\libraries"
+Type: filesandordirs; Name: "{app}\update"
 
 [Code]
 function HasRuneLite(Root: Integer): Boolean;
@@ -80,6 +83,11 @@ begin
   if not Result then
     SuppressibleMsgBox('RuneLite is not installed.' + #13#10 + #13#10
       + 'Install it from https://runelite.net, then run this again. Nothing has been changed.', mbCriticalError, MB_OK, IDOK);
+end;
+
+function StartRuneLite(): Boolean;
+begin
+  Result := WizardSilent and (ExpandConstant('{param:startrunelite|0}') = '1');
 end;
 
 { Only shows the summary window when someone is there to close it. }
