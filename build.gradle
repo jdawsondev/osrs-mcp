@@ -1,5 +1,6 @@
 plugins {
 	id 'java'
+	id 'checkstyle'
 }
 
 repositories {
@@ -15,10 +16,16 @@ repositories {
 
 def runeLiteVersion = 'latest.release'
 
+// So that the bridge is compiled with the launcher, but stays a file that can be run by itself
+def copyBridge = tasks.register('copyBridge', Copy) {
+	from 'ClaudeDesktopBridge.java'
+	into layout.buildDirectory.dir('bridge')
+}
+
 sourceSets {
 	// The Windows installer's launcher; not part of the plugin
 	installer {
-		java.srcDir layout.buildDirectory.dir('bridge')
+		java.srcDir copyBridge
 		compileClasspath += sourceSets.main.output
 	}
 	test {
@@ -52,6 +59,22 @@ version = '1.3.1'
 tasks.withType(JavaCompile).configureEach {
 	options.encoding = 'UTF-8'
 	options.release.set(11)
+	// Left out: problems inside RuneLite's own class files, and Java serialization, which nothing here uses
+	options.compilerArgs += ['-Xlint:all', '-Xlint:-classfile', '-Xlint:-serial']
+	// Only for the lint workflow, so that something newly deprecated in RuneLite cannot stop a build or release
+	if (project.hasProperty('failOnWarnings')) {
+		options.compilerArgs += '-Werror'
+	}
+}
+
+checkstyle {
+	toolVersion = '12.3.1' // the last that runs on Java 17
+	maxWarnings = 0
+}
+
+// Checks the code style in config/checkstyle and, with -PfailOnWarnings, that the compiler has no warnings
+tasks.register('lint') {
+	dependsOn tasks.withType(JavaCompile), tasks.withType(Checkstyle)
 }
 
 test {
@@ -75,13 +98,6 @@ tasks.register('demo', JavaExec) {
 	mainClass = 'com.osrsmcp.FakeAccount'
 	args '8799'
 }
-
-tasks.register('copyBridge', Copy) {
-	from 'ClaudeDesktopBridge.java'
-	into layout.buildDirectory.dir('bridge')
-}
-
-compileInstallerJava.dependsOn copyBridge
 
 // Everything the Windows installer packs, apart from Java itself; see installer/osrs-mcp.iss
 tasks.register('installerJar', Jar) {

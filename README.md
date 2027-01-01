@@ -283,6 +283,17 @@ You can also try an AI app with a made-up account. The game is not necessary. Ru
 .\gradlew.bat demo
 ```
 
+### Check the code style
+
+GitHub Actions also checks each change for mistakes, code style, compiler warnings and problems in the workflows. To do the
+Java checks on your computer, run this command:
+
+```powershell
+.\gradlew.bat lint -PfailOnWarnings --warning-mode fail
+```
+
+The code style rules are in `config/checkstyle/checkstyle.xml`.
+
 ### Security scans
 
 GitHub Actions scans the project after each push and one time each week:

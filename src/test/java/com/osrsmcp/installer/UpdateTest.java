@@ -157,11 +157,11 @@ public class UpdateTest
 		assertFalse(Files.exists(updates));
 
 		download = "something else".getBytes(StandardCharsets.UTF_8);
-		assertThrows(IOException.class, () -> update.download(updates, p -> { }));
+		assertThrows(IOException.class, () -> update.download(updates, progress::add));
 		assertFalse("a wrong file is not kept", Files.exists(file));
 
 		status = 500;
-		assertThrows(IOException.class, () -> update.download(updates, p -> { }));
+		assertThrows(IOException.class, () -> update.download(updates, progress::add));
 	}
 
 	@Test
