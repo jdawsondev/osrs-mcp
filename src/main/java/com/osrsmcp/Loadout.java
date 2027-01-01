@@ -60,6 +60,17 @@ class Loadout
 			this.label = label;
 			this.sprite = sprite;
 		}
+
+		/** What the tools call it. */
+		String key()
+		{
+			return name().toLowerCase();
+		}
+
+		static String[] keys()
+		{
+			return Arrays.stream(values()).map(Spellbook::key).toArray(String[]::new);
+		}
 	}
 
 	final String name;

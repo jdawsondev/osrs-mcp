@@ -36,7 +36,6 @@ class LoadoutTools
 	/** Doses and charges, such as the "(4)" in "Prayer potion(4)". */
 	private static final Pattern DOSES = Pattern.compile("^(.*?) ?\\((\\d+)\\)$");
 	private static final int MAX_EXTRAS = 40;
-	private static final String[] SPELLBOOKS = {"standard", "ancient", "lunar", "arceuus"};
 
 	private final AccountTools account;
 	private final ItemManager itemManager;
@@ -69,7 +68,7 @@ class LoadoutTools
 				.itemList("extras", "Other items to keep visible in the bank, such as swaps and refills", false)
 				.param("spellbook", "string", "The best spellbook for the activity that the player has unlocked (see get_player), "
 					+ "for its combat, support or teleport spells. Say why in notes, and include the runes it needs if they own "
-					+ "them. If magic adds nothing, use their current spellbook", SPELLBOOKS).require("spellbook")
+					+ "them. If magic adds nothing, use their current spellbook", Spellbook.keys()).require("spellbook")
 				.param("notes", "string", "Short advice to show with it, such as prayers and when to switch gear"),
 			account.tool("clear_loadout", "Remove the loadout",
 				"Removes the loadout shown by show_loadout and returns the bank to normal.", args ->
@@ -84,12 +83,8 @@ class LoadoutTools
 	private JsonElement show(Args args) throws ToolException
 	{
 		account.requireLogin();
-		String bookName = args.requiredString("spellbook");
-		Spellbook spellbook = Arrays.stream(Spellbook.values()).filter(b -> b.label.equalsIgnoreCase(bookName)).findFirst().orElse(null);
-		if (spellbook == null)
-		{
-			throw new ToolException("Unknown spellbook '" + bookName + "'. Use one of: " + String.join(", ", SPELLBOOKS));
-		}
+		args.requiredString("spellbook");
+		Spellbook spellbook = Spellbook.valueOf(args.choice("spellbook", Spellbook.keys()).toUpperCase());
 		if (!account.isUnlocked(spellbook))
 		{
 			throw new ToolException("The player has not unlocked the " + spellbook.label + " spellbook, which needs "

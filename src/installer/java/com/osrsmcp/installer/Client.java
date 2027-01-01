@@ -4,7 +4,7 @@ import com.osrsmcp.OsrsMcpPlugin;
 import net.runelite.client.RuneLite;
 import net.runelite.client.externalplugins.ExternalPluginManager;
 
-/** Starts RuneLite with the plugin loaded. Run by {@link Launcher}. */
+/** Starts RuneLite with the plugin loaded. Run by {@link Launcher}, and by the "run" Gradle task. */
 public class Client
 {
 	@SuppressWarnings("unchecked")
