@@ -39,18 +39,22 @@ import okhttp3.OkHttpClient;
 /** A made-up ironman, so the server can be tried without a game login. */
 class FakeAccount
 {
-	static final int WHIP = 4151, SCIMITAR = 4587, COINS = 995, LOBSTER = 379, SHARK_PLACEHOLDER = 14313;
+	static final int WHIP = 4151, SCIMITAR = 4587, COINS = 995, LOBSTER = 379, SHARK_PLACEHOLDER = 14313,
+		PRAYER_4 = 2434, PRAYER_3 = 139, GODSWORD = 11802, DEFENDER = 12954;
 
 	final Client client = mock(Client.class, withSettings().defaultAnswer(RETURNS_DEEP_STUBS));
 	final ConfigManager configManager = mock(ConfigManager.class);
 	final Map<String, String> saved = new HashMap<>();
 	final StorageCache storage;
 	final AccountTools tools;
+	final ItemManager items = mock(ItemManager.class);
+	final LoadoutTools loadouts;
+	/** The loadout on screen, or null. */
+	Loadout shown;
 	boolean shareStorage = true;
 
 	FakeAccount()
 	{
-		ItemManager items = mock(ItemManager.class);
 		ClientThread thread = mock(ClientThread.class);
 		doAnswer(i ->
 		{
@@ -73,6 +77,7 @@ class FakeAccount
 		when(client.getVarbitValue(VarbitID.VARROCK_DIARY_EASY_COMPLETE)).thenReturn(1);
 		when(client.getVarbitValue(VarbitID.CA_TIER_STATUS_EASY)).thenReturn(2);
 		when(client.getVarbitValue(VarbitID.SLAYER_POINTS)).thenReturn(120);
+		when(client.getIntStack()).thenReturn(new int[]{2}); // every quest finished
 		when(client.getVarpValue(VarPlayerID.QP)).thenReturn(150);
 		when(client.getVarpValue(VarPlayerID.SLAYER_COUNT)).thenReturn(42);
 		when(client.getVarpValue(VarPlayerID.SLAYER_TARGET)).thenReturn(7);
@@ -84,9 +89,17 @@ class FakeAccount
 		item(items, COINS, "Coins", 1, -1);
 		item(items, LOBSTER, "Lobster", 150, -1);
 		item(items, SHARK_PLACEHOLDER, "Shark", 0, 14401);
+		when(items.getItemComposition(COINS).isStackable()).thenReturn(true);
+		item(items, PRAYER_4, "Prayer potion(4)", 9_000, -1);
+		item(items, PRAYER_3, "Prayer potion(3)", 7_000, -1);
+		item(items, GODSWORD, "Armadyl godsword", 9_000_000, -1);
+		item(items, DEFENDER, "Dragon defender", 0, -1);
 		when(items.canonicalize(anyInt())).thenAnswer(i -> i.getArgument(0));
 		when(items.getItemStats(WHIP)).thenReturn(weapon(82, 82));
 		when(items.getItemStats(SCIMITAR)).thenReturn(weapon(67, 66));
+
+		when(items.getItemStats(GODSWORD)).thenReturn(new ItemStats(true, 1, 70, ItemEquipmentStats.builder().slot(3).isTwoHanded(true).build()));
+		when(items.getItemStats(DEFENDER)).thenReturn(new ItemStats(true, 1, 0, ItemEquipmentStats.builder().slot(5).build()));
 
 		ItemContainer worn = container(new Item(SCIMITAR, 1));
 		when(worn.getItem(3)).thenReturn(new Item(SCIMITAR, 1));
@@ -110,6 +123,11 @@ class FakeAccount
 			}
 		};
 		tools = new AccountTools(client, thread, items, storage, config);
+		loadouts = new LoadoutTools(tools, items, loadout ->
+		{
+			shown = loadout;
+			return "shown";
+		});
 	}
 
 	void openBank()
@@ -150,6 +168,7 @@ class FakeAccount
 		{
 			List<McpTool> all = new ArrayList<>(account.tools.tools());
 			all.addAll(wiki.tools());
+			all.addAll(account.loadouts.tools());
 			return all;
 		});
 		server.start(Integer.parseInt(args[0]));

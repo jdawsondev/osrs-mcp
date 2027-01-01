@@ -3,6 +3,7 @@ package com.osrsmcp;
 import java.awt.BorderLayout;
 import java.awt.Toolkit;
 import java.awt.datatransfer.StringSelection;
+import java.util.function.Consumer;
 import javax.swing.JButton;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
@@ -10,18 +11,27 @@ import net.runelite.client.ui.ColorScheme;
 import net.runelite.client.ui.DynamicGridLayout;
 import net.runelite.client.ui.PluginPanel;
 
-/** Shows whether the server is running and hands out the one-line setup commands. */
+/** Shows the current loadout, or else whether the server is running and hands out the one-line setup commands. */
 class OsrsMcpPanel extends PluginPanel
 {
 	private final JLabel status = new JLabel();
+	private final JButton openLoadout = new JButton("Open loadout");
+	private final JPanel content;
+	private final LoadoutPanel loadoutPanel;
+	private Loadout loadout;
 	private int port;
 
-	OsrsMcpPanel()
+	OsrsMcpPanel(LoadoutPanel loadoutPanel, Consumer<Loadout> onOpenLoadout)
 	{
+		this.loadoutPanel = loadoutPanel;
 		setLayout(new BorderLayout());
-		JPanel content = new JPanel(new DynamicGridLayout(0, 1, 0, 8));
+		content = new JPanel(new DynamicGridLayout(0, 1, 0, 8));
 		content.setBackground(ColorScheme.DARK_GRAY_COLOR);
 		content.add(status);
+		openLoadout.setToolTipText("Show the last loadout and filter the bank to it again");
+		openLoadout.addActionListener(e -> onOpenLoadout.accept(loadout));
+		openLoadout.setVisible(false);
+		content.add(openLoadout);
 		content.add(new JLabel(wrap("Copy a command, run it in a terminal once, then start a new chat.")));
 		content.add(copyButton("Copy Claude Code command", () -> claudeCommand(port)));
 		content.add(copyButton("Copy Codex command", () -> codexCommand(port)));
@@ -38,6 +48,32 @@ class OsrsMcpPanel extends PluginPanel
 			: wrap("<b>Not running</b><br>" + error));
 	}
 
+	/** Shows a loadout, or forgets it if given null. Must be called on the Swing thread. */
+	void showLoadout(Loadout loadout)
+	{
+		this.loadout = loadout;
+		openLoadout.setVisible(loadout != null);
+		if (loadout != null)
+		{
+			loadoutPanel.show(loadout);
+		}
+		swap(loadout != null ? loadoutPanel : content);
+	}
+
+	/** Leaves the loadout, which can be opened again. Must be called on the Swing thread. */
+	void closeLoadout()
+	{
+		swap(content);
+	}
+
+	private void swap(JPanel view)
+	{
+		removeAll();
+		add(view, BorderLayout.NORTH);
+		revalidate();
+		repaint();
+	}
+
 	/** A fixed width makes Swing wrap the text and measure its real height. */
 	private static String wrap(String html)
 	{
@@ -52,9 +88,13 @@ class OsrsMcpPanel extends PluginPanel
 	private static JButton copyButton(String label, Text text)
 	{
 		JButton button = new JButton(label);
-		button.addActionListener(e -> Toolkit.getDefaultToolkit().getSystemClipboard()
-			.setContents(new StringSelection(text.get()), null));
+		button.addActionListener(e -> copy(text.get()));
 		return button;
+	}
+
+	static void copy(String text)
+	{
+		Toolkit.getDefaultToolkit().getSystemClipboard().setContents(new StringSelection(text), null);
 	}
 
 	static String url(int port)

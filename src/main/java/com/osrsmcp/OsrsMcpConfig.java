@@ -57,4 +57,15 @@ public interface OsrsMcpConfig extends Config
 	{
 		return false;
 	}
+
+	@ConfigItem(
+		keyName = "loadouts",
+		name = "Show loadouts",
+		description = "Let the assistant show a loadout in the sidebar and filter your bank to it. It cannot move or withdraw items",
+		position = 5
+	)
+	default boolean loadouts()
+	{
+		return true;
+	}
 }

@@ -3,6 +3,7 @@ package com.osrsmcp;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
+import com.osrsmcp.Loadout.Spellbook;
 import com.osrsmcp.McpTool.Args;
 import com.osrsmcp.McpTool.ToolException;
 import com.osrsmcp.StorageCache.Snapshot;
@@ -19,7 +20,6 @@ import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 import net.runelite.api.Client;
-import net.runelite.api.EnumComposition;
 import net.runelite.api.EnumID;
 import net.runelite.api.EquipmentInventorySlot;
 import net.runelite.api.Experience;
@@ -109,7 +109,7 @@ class AccountTools
 	{
 		List<McpTool> tools = new ArrayList<>(Arrays.asList(
 			tool("get_player", "Player overview",
-				"The player's name, account type (normal or a kind of ironman), combat level, total level, quest points, "
+				"The player's name, account type (normal or a kind of ironman), combat level, total level, quest points, spellbook, "
 					+ "world, location and current hitpoints, prayer and run energy. A good first call.", this::player),
 			tool("get_skills", "Skill levels",
 				"Real and boosted level, XP and XP to the next level for every skill.", this::skills),
@@ -153,7 +153,7 @@ class AccountTools
 	}
 
 	/** Wraps a handler so that it runs on the client thread, the only place game state may be read. */
-	private McpTool tool(String name, String title, String description, McpTool.Handler handler)
+	McpTool tool(String name, String title, String description, McpTool.Handler handler)
 	{
 		return new McpTool(name, title, description, false, args -> onClientThread(() -> handler.call(args)));
 	}
@@ -245,7 +245,7 @@ class AccountTools
 		});
 	}
 
-	private void requireLogin() throws ToolException
+	void requireLogin() throws ToolException
 	{
 		GameState state = client.getGameState();
 		if ((state != GameState.LOGGED_IN && state != GameState.LOADING) || client.getLocalPlayer() == null)
@@ -266,6 +266,17 @@ class AccountTools
 		o.addProperty("total_level", client.getTotalLevel());
 		o.addProperty("total_xp", client.getOverallExperience());
 		o.addProperty("quest_points", client.getVarpValue(VarPlayerID.QP));
+		Spellbook current = spellbook();
+		o.addProperty("spellbook", current == null ? "unknown" : current.label.toLowerCase());
+		JsonArray unlocked = new JsonArray();
+		for (Spellbook book : Spellbook.values())
+		{
+			if (isUnlocked(book))
+			{
+				unlocked.add(book.label.toLowerCase());
+			}
+		}
+		o.add("unlocked_spellbooks", unlocked);
 		o.addProperty("world", client.getWorld());
 		o.addProperty("members_world", client.getWorldType().contains(WorldType.MEMBERS));
 		JsonArray worldTypes = new JsonArray();
@@ -288,6 +299,18 @@ class AccountTools
 			o.add("location", location);
 		}
 		return o;
+	}
+
+	/** The spellbook in use, or null if the game reports one that is not known here. */
+	Spellbook spellbook()
+	{
+		int book = client.getVarbitValue(VarbitID.SPELLBOOK);
+		return book >= 0 && book < Spellbook.values().length ? Spellbook.values()[book] : null;
+	}
+
+	boolean isUnlocked(Spellbook book)
+	{
+		return book.quest == null || book.quest.getState(client) == QuestState.FINISHED;
 	}
 
 	private String ratio(Skill skill)
@@ -375,26 +398,79 @@ class AccountTools
 		o.addProperty("free_slots", 28 - used);
 		o.add("items", items);
 
+		JsonArray pouch = new JsonArray();
+		runePouch().forEach((id, qty) -> pouch.add(describe(id, qty)));
+		if (pouch.size() > 0)
+		{
+			o.add("rune_pouch", pouch);
+		}
+		return o;
+	}
+
+	private Map<Integer, Integer> runePouch()
+	{
 		int[] types = {VarbitID.RUNE_POUCH_TYPE_1, VarbitID.RUNE_POUCH_TYPE_2, VarbitID.RUNE_POUCH_TYPE_3,
 			VarbitID.RUNE_POUCH_TYPE_4, VarbitID.RUNE_POUCH_TYPE_5, VarbitID.RUNE_POUCH_TYPE_6};
 		int[] amounts = {VarbitID.RUNE_POUCH_QUANTITY_1, VarbitID.RUNE_POUCH_QUANTITY_2, VarbitID.RUNE_POUCH_QUANTITY_3,
 			VarbitID.RUNE_POUCH_QUANTITY_4, VarbitID.RUNE_POUCH_QUANTITY_5, VarbitID.RUNE_POUCH_QUANTITY_6};
-		JsonArray pouch = new JsonArray();
+		Map<Integer, Integer> runes = new LinkedHashMap<>();
 		for (int i = 0; i < types.length; i++)
 		{
 			int type = client.getVarbitValue(types[i]);
 			int amount = client.getVarbitValue(amounts[i]);
 			if (type > 0 && amount > 0)
 			{
-				EnumComposition runes = client.getEnum(EnumID.RUNEPOUCH_RUNE);
-				pouch.add(describe(runes.getIntValue(type), amount));
+				runes.merge(client.getEnum(EnumID.RUNEPOUCH_RUNE).getIntValue(type), amount, Integer::sum);
 			}
 		}
-		if (pouch.size() > 0)
+		return runes;
+	}
+
+	/**
+	 * How many of each item the player can use: first worn, then carried, then in the bank, then in group storage.
+	 * Leaves out storage if the player does not share it.
+	 */
+	Map<Integer, Integer> ownedItems(boolean groupStorage)
+	{
+		Map<Integer, Integer> owned = new LinkedHashMap<>();
+		for (int container : new int[]{InventoryID.WORN, InventoryID.INV})
 		{
-			o.add("rune_pouch", pouch);
+			ItemContainer items = client.getItemContainer(container);
+			if (items != null)
+			{
+				for (Item item : items.getItems())
+				{
+					if (item.getId() > 0)
+					{
+						owned.merge(itemManager.canonicalize(item.getId()), item.getQuantity(), Integer::sum);
+					}
+				}
+			}
 		}
-		return o;
+		runePouch().forEach((id, qty) -> owned.merge(id, qty, Integer::sum));
+		if (config.shareStorage())
+		{
+			for (Storage s : groupStorage ? new Storage[]{Storage.BANK, Storage.GROUP_STORAGE} : new Storage[]{Storage.BANK})
+			{
+				Snapshot snapshot = storage.get(s);
+				if (snapshot != null)
+				{
+					snapshot.items.forEach((id, qty) ->
+					{
+						if (!isPlaceholder(id))
+						{
+							owned.merge(itemManager.canonicalize(id), qty, Integer::sum);
+						}
+					});
+				}
+			}
+		}
+		return owned;
+	}
+
+	boolean isBankUnknown()
+	{
+		return !config.shareStorage() || storage.get(Storage.BANK) == null;
 	}
 
 	private JsonElement ownedGear(Args args) throws ToolException
@@ -789,7 +865,7 @@ class AccountTools
 		return itemManager.getItemComposition(id).getPlaceholderTemplateId() != -1;
 	}
 
-	private ItemEquipmentStats equipmentStats(int id)
+	ItemEquipmentStats equipmentStats(int id)
 	{
 		ItemStats stats = itemManager.getItemStats(id);
 		return stats == null || !stats.isEquipable() ? null : stats.getEquipment();

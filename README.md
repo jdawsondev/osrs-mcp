@@ -9,8 +9,10 @@ You can ask questions such as:
 - "What do I still need for Barrows gloves?"
 - "What is the quickest path for our group to finish Song of the Elves?"
 - "How far am I from the hard Ardougne diary?"
+- "Make me a loadout for Vorkath from the gear that I own."
 
-The plugin can only read data. It cannot click, type, chat, or do anything in the game.
+The plugin reads your data and can show a [loadout](#loadouts) in RuneLite. It cannot click, type, chat, or do anything in
+the game.
 
 ## How it works
 
@@ -22,7 +24,7 @@ flowchart TB
         other["<b>Claude Code</b> or <b>Codex</b>"]
         bridge["<b>Bridge</b><br/>small helper program"]
         subgraph rl["RuneLite"]
-            plugin["<b>OSRS MCP plugin</b><br/>read only"]
+            plugin["<b>OSRS MCP plugin</b>"]
             game["<b>Your game data</b><br/>levels, gear, bank, quests"]
         end
     end
@@ -114,6 +116,40 @@ If you select **Not now**, RuneLite starts as usual. RuneLite installs its own u
 - **To connect an app that you installed later:** open **Connect Claude and Codex** from the Start menu.
 - **To remove:** uninstall **OSRS MCP** in Windows Settings. This also removes the connections to Claude and Codex.
 
+## Loadouts
+
+Ask for a loadout for an activity. For example: "Make me a loadout for Vorkath from the gear that I own."
+
+1. The AI selects items that you own. It uses your levels and the OSRS Wiki to choose.
+2. The loadout appears in the **OSRS MCP** sidebar.
+3. Your bank shows only the items in the loadout. Worn gear is on the left and the inventory is on the right.
+4. To change the loadout, tell the AI what you want. For example: "Use more prayer potions."
+
+The icons at the top of the loadout:
+
+- **Circular arrow:** filters the bank to the loadout again. Use it after you open another bank tab or setup.
+- **Back arrow:** closes the loadout and shows the whole bank. To see the loadout again, select **Open loadout**.
+
+The loadout is temporary. RuneLite forgets it when you close RuneLite or ask for a different loadout.
+
+**To keep a loadout**, use the **Inventory Setups** plugin from the RuneLite Plugin Hub:
+
+1. Select **Copy for Inventory Setups** in the OSRS MCP sidebar.
+2. In the Inventory Setups sidebar, select the import button, then **Import setup..**
+3. Paste the text and select **OK**.
+
+Notes:
+
+- A loadout contains only items that you own. The plugin refuses other items.
+- Each loadout suggests a spellbook. Ancient and Lunar are possible only if you finished the quest that unlocks them.
+- Items in your group storage count as items that you own. The AI tells you which items to take from there.
+- Open your bank before you ask, so that the plugin knows what you have now.
+- The bank view uses RuneLite's **Bank Tags** plugin. That plugin must be on.
+- When you show a loadout, your open setup in Inventory Setups closes. It is not deleted.
+- The AI can make mistakes. Examine the loadout before you go to a dangerous place.
+- The AI does not calculate damage. For the highest damage, a plugin such as **Best Gear Setup** is more accurate.
+- To stop this function, turn off **Show loadouts** in the plugin settings.
+
 ## Ironman groups
 
 The plugin can compare the members of your ironman group. Turn on **Group member lookups** to use this function.
@@ -146,17 +182,17 @@ The two lookup settings are off by default. You can also stop the plugin from sh
 
 **What to be careful about**
 
-- The connection has no password. Any program on your computer can read the same game data.
+- The connection has no password. Any program on your computer can read the same game data, or show a loadout.
 - The shortcut starts RuneLite in developer mode. RuneLite requires this mode for a plugin that is not on the Plugin Hub.
 - In developer mode, RuneLite loads all plugins in the `.runelite\sideloaded-plugins` folder. Do not put files there unless
   you trust them.
 - Download OSRS MCP only from this project's releases page.
 
-## What the AI can read
+## What the AI can use
 
 | Tool | Data |
 | - | - |
-| `get_player` | Name, account type, combat level, total level, quest points, world, location, hitpoints and prayer |
+| `get_player` | Name, account type, combat level, total level, quest points, spellbooks, world, location, hitpoints and prayer |
 | `get_skills` | Level, boost, XP, and XP to the next level for each skill |
 | `get_equipment` | Items that you wear, and their total bonuses |
 | `get_inventory` | Items that you carry, and your rune pouch |
@@ -171,6 +207,7 @@ The two lookup settings are off by default. You can also stop the plugin from sh
 | `get_group_progress` | Levels, quest totals and diary tiers for each group member. For one member, also boss kills |
 | `compare_group_quests` | Which group members finished, started or did not start each quest |
 | `wiki_search`, `wiki_page` | Guides, requirements, stats and drops from the OSRS Wiki |
+| `show_loadout`, `clear_loadout` | Shows or removes a loadout in the sidebar and the bank view. Does not read more data |
 
 Most tools need you to be logged in. The item price and wiki tools also work when you are logged out. `search_storage` works
 after you log in one time in the same RuneLite session.

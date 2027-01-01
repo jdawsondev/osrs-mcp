@@ -29,6 +29,8 @@ public class AccountToolsTest
 		assertEquals("Test Iron", player.get("name").getAsString());
 		assertEquals("ironman", player.get("account_type").getAsString());
 		assertEquals(150, player.get("quest_points").getAsInt());
+		assertEquals("standard", player.get("spellbook").getAsString());
+		assertEquals(4, player.getAsJsonArray("unlocked_spellbooks").size());
 
 		JsonObject attack = call("get_skills", "{}").getAsJsonObject("Attack");
 		assertEquals(70, attack.get("level").getAsInt());

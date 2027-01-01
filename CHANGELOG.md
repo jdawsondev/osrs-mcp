@@ -2,6 +2,18 @@
 
 The section for each version becomes its release notes.
 
+## 1.2.0
+
+**New: loadouts**
+
+- Ask for a loadout, such as "Make me a Vorkath setup from what I own." It appears in the OSRS MCP sidebar, and your bank shows only those items, in order.
+- It uses only items that you own, and suggests a spellbook that you have unlocked.
+- It is temporary. Use the back arrow to see your whole bank again. When you close RuneLite, the loadout is gone.
+- To keep one, select **Copy for Inventory Setups** and paste it into that plugin's import box.
+- It only changes what RuneLite shows. It cannot withdraw or wear items. You can turn it off with **Show loadouts** in the plugin settings.
+
+**To update:** quit Claude from the system tray, close RuneLite, then download and run **OSRS-MCP-Setup.exe** below. Your settings are kept.
+
 ## 1.1.0
 
 The first release. Ask Claude or Codex about your own Old School RuneScape account.

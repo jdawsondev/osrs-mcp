@@ -3,8 +3,10 @@ package com.osrsmcp;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
+import java.util.ArrayList;
+import java.util.List;
 
-/** A read-only tool offered to the MCP client. */
+/** A tool offered to the MCP client. Read-only unless marked with {@link #changesDisplay}. */
 class McpTool
 {
 	interface Handler
@@ -20,6 +22,7 @@ class McpTool
 	final boolean openWorld;
 	private final JsonObject properties = new JsonObject();
 	private final JsonArray required = new JsonArray();
+	private boolean readOnly = true;
 
 	McpTool(String name, String title, String description, boolean openWorld, Handler handler)
 	{
@@ -48,6 +51,43 @@ class McpTool
 		return this;
 	}
 
+	/** A list of item names, or of names with quantities. */
+	McpTool itemList(String key, String description, boolean quantities)
+	{
+		JsonObject name = new JsonObject();
+		name.addProperty("type", "string");
+		JsonObject entry = name;
+		if (quantities)
+		{
+			JsonObject quantity = new JsonObject();
+			quantity.addProperty("type", "integer");
+			quantity.addProperty("description", "Default 1");
+			JsonObject fields = new JsonObject();
+			fields.add("item", name);
+			fields.add("quantity", quantity);
+			JsonArray needed = new JsonArray();
+			needed.add("item");
+			entry = new JsonObject();
+			entry.addProperty("type", "object");
+			entry.add("properties", fields);
+			entry.add("required", needed);
+			entry.addProperty("additionalProperties", false);
+		}
+		JsonObject p = new JsonObject();
+		p.addProperty("type", "array");
+		p.addProperty("description", description);
+		p.add("items", entry);
+		properties.add(key, p);
+		return this;
+	}
+
+	/** Marks a tool that changes what RuneLite shows. No tool can act in the game. */
+	McpTool changesDisplay()
+	{
+		readOnly = false;
+		return this;
+	}
+
 	McpTool require(String key)
 	{
 		required.add(key);
@@ -66,7 +106,7 @@ class McpTool
 		schema.addProperty("additionalProperties", false);
 
 		JsonObject annotations = new JsonObject();
-		annotations.addProperty("readOnlyHint", true);
+		annotations.addProperty("readOnlyHint", readOnly);
 		annotations.addProperty("destructiveHint", false);
 		annotations.addProperty("idempotentHint", true);
 		annotations.addProperty("openWorldHint", openWorld);
@@ -86,6 +126,18 @@ class McpTool
 		ToolException(String message)
 		{
 			super(message);
+		}
+	}
+
+	static class ItemRequest
+	{
+		final String name;
+		final int quantity;
+
+		ItemRequest(String name, int quantity)
+		{
+			this.name = name;
+			this.quantity = quantity;
 		}
 	}
 
@@ -121,6 +173,36 @@ class McpTool
 				throw new ToolException("'" + key + "' is required");
 			}
 			return s;
+		}
+
+		/** Entries given as plain names count as one of that item. */
+		List<ItemRequest> items(String key) throws ToolException
+		{
+			List<ItemRequest> items = new ArrayList<>();
+			JsonElement list = json.get(key);
+			if (list == null || list.isJsonNull())
+			{
+				return items;
+			}
+			if (!list.isJsonArray())
+			{
+				throw new ToolException("'" + key + "' must be a list");
+			}
+			for (JsonElement e : list.getAsJsonArray())
+			{
+				JsonObject o = new JsonObject();
+				if (e.isJsonObject())
+				{
+					o = e.getAsJsonObject();
+				}
+				else
+				{
+					o.add("item", e);
+				}
+				Args entry = new Args(o);
+				items.add(new ItemRequest(entry.requiredString("item"), entry.integer("quantity", 1, 1, Integer.MAX_VALUE)));
+			}
+			return items;
 		}
 
 		int integer(String key, int fallback, int min, int max) throws ToolException
