@@ -344,7 +344,7 @@ class McpServer
 		JsonObject o = new JsonObject();
 		o.addProperty("name", "osrs-mcp");
 		o.addProperty("title", "OSRS account (RuneLite)");
-		o.addProperty("version", "1.3.0");
+		o.addProperty("version", OsrsMcpPlugin.VERSION);
 		return o;
 	}
 

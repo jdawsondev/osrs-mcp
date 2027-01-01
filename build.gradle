@@ -28,11 +28,14 @@ sourceSets {
 }
 
 configurations {
-	installerLibs
+	installerLibs {
+		// Written to gradle.lockfile, which the security workflow scans
+		resolutionStrategy.activateDependencyLocking()
+	}
 }
 
 dependencies {
-	installerLibs 'com.google.code.gson:gson:2.8.5'
+	installerLibs 'com.google.code.gson:gson:2.8.9'
 	installerCompileOnly group: 'net.runelite', name: 'client', version: runeLiteVersion
 
 	compileOnly group: 'net.runelite', name: 'client', version: runeLiteVersion
@@ -44,7 +47,7 @@ dependencies {
 }
 
 group = 'com.osrsmcp'
-version = '1.3.0'
+version = '1.3.1'
 
 tasks.withType(JavaCompile).configureEach {
 	options.encoding = 'UTF-8'
@@ -54,6 +57,8 @@ tasks.withType(JavaCompile).configureEach {
 test {
 	maxParallelForks = 4
 	inputs.file("ClaudeDesktopBridge.java")
+	inputs.file("runelite-plugin.properties")
+	systemProperty 'projectVersion', project.version
 }
 
 // Starts RuneLite with this plugin loaded.

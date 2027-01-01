@@ -85,9 +85,24 @@ jobs:
           name: test-logs
           path: logs
 
+  # Also runs without a tag, to show early if the next release would be stopped
+  vulnerabilities:
+    name: No new vulnerabilities since the last release
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0 # includes the previous release
+
+      - run: python3 .github/release_check.py "$TAG"
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_type == 'tag' && github.ref_name || '' }}
+
   release:
     if: github.ref_type == 'tag'
-    needs: test
+    needs: [test, vulnerabilities]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:

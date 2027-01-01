@@ -283,16 +283,41 @@ You can also try an AI app with a made-up account. The game is not necessary. Ru
 .\gradlew.bat demo
 ```
 
+### Security scans
+
+GitHub Actions scans the project after each push and one time each week:
+
+- **CodeQL** examines the Java code and the workflows. Its results are in the **Security** tab on GitHub. Only people who
+  can change this project can see them.
+- **OSV-Scanner** looks for known security problems in the library that the installer includes. The scan fails if it finds
+  one.
+
+The scans do not include RuneLite's own libraries or the Java runtime. RuneLite updates its libraries. Each new installer
+includes the Java 17 runtime that GitHub's setup step supplies.
+
+**Dependabot** opens at most two pull requests each month: one to update the GitHub Actions and one to update Gson.
+
+If you change an `installerLibs` version in `build.gradle`, update the list that OSV-Scanner reads:
+
+```powershell
+.\gradlew.bat dependencies --configuration installerLibs --write-locks
+```
+
 ### Publish a release
 
 GitHub Actions builds the Windows installer after each push. It then installs, runs and removes the plugin on a clean
 computer.
 
-1. Set the version in `build.gradle`, `runelite-plugin.properties` and `McpServer.java`.
+1. Set the version in `build.gradle`, `runelite-plugin.properties` and `OsrsMcpPlugin.java`.
 2. Add a section for that version to `CHANGELOG.md`. This section becomes the release notes.
 3. Push a tag that matches the version, such as `v1.2.3`.
 
-GitHub publishes the release only if all the tests pass.
+GitHub publishes the release only if all the tests pass and the release adds no known vulnerability. To find this, GitHub
+compares the included libraries with those of the previous release. If a vulnerability was already in the previous release,
+GitHub shows a warning but does not stop the release.
+
+If a vulnerability does not affect this project, add its ID and a reason to
+[`osv-scanner.toml`](https://google.github.io/osv-scanner/configuration/).
 
 ## License
 

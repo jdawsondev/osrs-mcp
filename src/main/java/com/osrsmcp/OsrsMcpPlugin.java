@@ -36,12 +36,15 @@ import org.slf4j.LoggerFactory;
 
 @PluginDependency(BankTagsPlugin.class)
 @PluginDescriptor(
-	name = "OSRS MCP",
+	name = OsrsMcpPlugin.NAME,
 	description = "Lets Claude, Codex and other MCP clients answer questions about your own account",
 	tags = {"mcp", "ai", "claude", "codex", "assistant", "bank", "quest", "gear", "wiki"}
 )
 public class OsrsMcpPlugin extends Plugin
 {
+	static final String NAME = "OSRS MCP";
+	static final String VERSION = "1.3.1";
+
 	private static final Logger log = LoggerFactory.getLogger(OsrsMcpPlugin.class);
 
 	@Inject
@@ -144,7 +147,7 @@ public class OsrsMcpPlugin extends Plugin
 		});
 
 		panel = new OsrsMcpPanel(loadoutPanel, loadout -> clientThread.invoke(() -> showLoadout(loadout)));
-		navigation = NavigationButton.builder().tooltip("OSRS MCP").icon(ImageUtil.loadImageResource(OsrsMcpPlugin.class, "icon.png")).priority(9).panel(panel).build();
+		navigation = NavigationButton.builder().tooltip(NAME).icon(ImageUtil.loadImageResource(OsrsMcpPlugin.class, "icon.png")).priority(9).panel(panel).build();
 		clientToolbar.addNavigation(navigation);
 		startServer();
 	}

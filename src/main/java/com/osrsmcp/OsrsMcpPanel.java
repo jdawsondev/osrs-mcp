@@ -1,17 +1,20 @@
 package com.osrsmcp;
 
 import java.awt.BorderLayout;
+import java.awt.GridLayout;
 import java.awt.Toolkit;
 import java.awt.datatransfer.StringSelection;
 import java.util.function.Consumer;
+import javax.swing.BorderFactory;
 import javax.swing.JButton;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
 import net.runelite.client.ui.ColorScheme;
 import net.runelite.client.ui.DynamicGridLayout;
+import net.runelite.client.ui.FontManager;
 import net.runelite.client.ui.PluginPanel;
 
-/** Shows the current loadout, or else whether the server is running and hands out the one-line setup commands. */
+/** Below the plugin's name and version, shows the current loadout, or else whether the server is running and hands out the one-line setup commands. */
 class OsrsMcpPanel extends PluginPanel
 {
 	private final JLabel status = new JLabel();
@@ -25,6 +28,7 @@ class OsrsMcpPanel extends PluginPanel
 	{
 		this.loadoutPanel = loadoutPanel;
 		setLayout(new BorderLayout());
+		add(header(), BorderLayout.NORTH);
 		content = new JPanel(new DynamicGridLayout(0, 1, 0, 8));
 		content.setBackground(ColorScheme.DARK_GRAY_COLOR);
 		content.add(status);
@@ -36,7 +40,28 @@ class OsrsMcpPanel extends PluginPanel
 		content.add(copyButton("Copy Claude Code command", () -> claudeCommand(port)));
 		content.add(copyButton("Copy Codex command", () -> codexCommand(port)));
 		content.add(copyButton("Copy server URL", () -> url(port)));
-		add(content, BorderLayout.NORTH);
+		add(content, BorderLayout.CENTER);
+	}
+
+	private static JPanel header()
+	{
+		JLabel name = new JLabel(OsrsMcpPlugin.NAME);
+		name.setFont(FontManager.getRunescapeBoldFont());
+		name.setForeground(ColorScheme.BRAND_ORANGE);
+		JLabel version = new JLabel("Version " + OsrsMcpPlugin.VERSION);
+		version.setFont(FontManager.getRunescapeSmallFont());
+		version.setForeground(ColorScheme.LIGHT_GRAY_COLOR);
+
+		JPanel header = new JPanel(new GridLayout(0, 1, 0, 2));
+		header.setBackground(ColorScheme.DARK_GRAY_COLOR);
+		header.setBorder(BorderFactory.createCompoundBorder(
+			BorderFactory.createEmptyBorder(0, 0, 10, 0),
+			BorderFactory.createCompoundBorder(
+				BorderFactory.createMatteBorder(0, 0, 1, 0, ColorScheme.MEDIUM_GRAY_COLOR),
+				BorderFactory.createEmptyBorder(0, 0, 8, 0))));
+		header.add(name);
+		header.add(version);
+		return header;
 	}
 
 	/** Must be called on the Swing thread. */
@@ -68,8 +93,9 @@ class OsrsMcpPanel extends PluginPanel
 
 	private void swap(JPanel view)
 	{
-		removeAll();
-		add(view, BorderLayout.NORTH);
+		remove(content);
+		remove(loadoutPanel);
+		add(view, BorderLayout.CENTER);
 		revalidate();
 		repaint();
 	}
